@@ -34,6 +34,8 @@ from cryptosignal_copilot.sessions_store import owned_session_row
 
 logger = logging.getLogger(__name__)
 
+ALL_INTERVALS = "*"
+
 MAX_SHAPES = 200
 MAX_MARKERS = 300
 MAX_ANALYSIS_BYTES = 64 * 1024
@@ -164,9 +166,38 @@ def normalize_key(symbol: str, interval: str) -> tuple[str, str]:
     sym = symbol.strip().upper()
     if not _SYMBOL_RE.fullmatch(sym):
         raise ChartKeyError("invalid_symbol", f"invalid symbol {symbol!r}")
+    if interval == ALL_INTERVALS:
+        return sym, interval
     if interval not in INTERVALS:
         raise ChartKeyError("invalid_interval", f"interval must be one of {', '.join(INTERVALS)}")
     return sym, interval
+
+
+def _merge_symbol_docs(rows: list[ChartStateRow]) -> tuple[dict[str, Any], float | None]:
+    """Merge per-timeframe rows into one doc body (older rows first, later wins on id)."""
+    shapes_by_id: dict[str, dict[str, Any]] = {}
+    markers_by_id: dict[str, dict[str, Any]] = {}
+    analyzed_max: float | None = None
+    last_body = _empty_body()
+    for row in rows:
+        body = json.loads(row.doc)
+        last_body = {**_empty_body(), **body}
+        if row.analyzed_at is not None:
+            analyzed_max = (
+                row.analyzed_at
+                if analyzed_max is None
+                else max(analyzed_max, row.analyzed_at)
+            )
+        for shape in body.get("shapes") or []:
+            shapes_by_id[str(shape["id"])] = shape
+        for marker in body.get("markers") or []:
+            markers_by_id[str(marker["id"])] = marker
+    doc_body = {
+        **last_body,
+        "shapes": list(shapes_by_id.values()),
+        "markers": list(markers_by_id.values()),
+    }
+    return doc_body, analyzed_max
 
 
 def check_limits(
@@ -323,9 +354,25 @@ class ChartStateStore:
         with self._lock, self._session_factory() as session:
             self._require_session(session, session_id, owner)
             row = self._row(session, session_id, symbol, interval)
-            if row is None:
+            if row is not None:
+                return _doc(row)
+            if interval != ALL_INTERVALS:
                 raise ChartStateNotFoundError()
-            return _doc(row)
+            rows = list(
+                session.scalars(
+                    select(ChartStateRow)
+                    .where(
+                        ChartStateRow.session_id == session_id,
+                        ChartStateRow.symbol == symbol,
+                        ChartStateRow.interval != ALL_INTERVALS,
+                    )
+                    .order_by(ChartStateRow.updated_at.asc(), ChartStateRow.id.asc())
+                ).all()
+            )
+            if not rows:
+                raise ChartStateNotFoundError()
+            doc_body, analyzed_at = _merge_symbol_docs(rows)
+            return self._insert(session, session_id, symbol, ALL_INTERVALS, doc_body, analyzed_at)
 
     def delete_chart(
         self, session_id: str, symbol: str, interval: str, *, owner: str | None = None

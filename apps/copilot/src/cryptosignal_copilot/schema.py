@@ -63,6 +63,7 @@ class PatternShape(BaseModel):
     priceLow: float | None
     priceHigh: float | None
     agentId: str | None = None
+    show_on: list[Interval] | None = None
 
     @model_validator(mode="after")
     def check_geometry(self) -> "PatternShape":
@@ -98,7 +99,7 @@ class SessionShape(PatternShape):
     @model_serializer(mode="wrap")
     def _omit_empty_optionals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data = handler(self)
-        for key in ("guardrail", "agentId", "origin", "kept", "edited", "drawing_id"):
+        for key in ("guardrail", "agentId", "origin", "kept", "edited", "drawing_id", "show_on"):
             if data.get(key) is None:
                 data.pop(key, None)
         return data

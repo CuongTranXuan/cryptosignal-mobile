@@ -25,6 +25,7 @@ WIRE_SHAPE_TOP_KEYS = frozenset(
         "kept",
         "edited",
         "drawing_id",
+        "show_on",
     }
 )
 WIRE_POINT_KEYS = frozenset({"time", "price"})
@@ -53,6 +54,8 @@ def guardrail_for_wire(guard: dict[str, Any]) -> dict[str, Any]:
 
 def shape_for_wire(shape: dict[str, Any]) -> dict[str, Any]:
     out = strip_internal_shape_fields(shape)
+    if out.get("show_on") is None:
+        out.pop("show_on", None)
     guard = out.get("guardrail")
     if isinstance(guard, dict):
         out["guardrail"] = guardrail_for_wire(guard)
