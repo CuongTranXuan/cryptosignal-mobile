@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Header, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
@@ -233,6 +233,18 @@ def create_app(
         body["retry_after_s"] = exc.retry_after_s
         return JSONResponse(body, status_code=429, headers={"Retry-After": str(exc.retry_after_s)})
 
+    def _force_probe_allowed(request: Request, authorization: str | None) -> bool:
+        if verified_device(request.state):
+            return True
+        if authorization and check_admin(authorization, admin_token) is None:
+            return True
+        return False
+
+    def _device_required_response() -> JSONResponse:
+        return JSONResponse(
+            error_payload("device_required", ERR_DEVICE_REQUIRED), status_code=401
+        )
+
     async def _unprobed_models_body(cfg, q: str | None):
         """Probe disabled (env or non-OpenAI style): previous catalog behaviour + new fields."""
         try:
@@ -269,8 +281,10 @@ def create_app(
 
     @app.get("/v1/copilot/models")
     async def list_models(
+        request: Request,
         q: str | None = Query(default=None),
         refresh: bool = Query(default=False),
+        authorization: str | None = Header(default=None),
     ):
         try:
             cfg = load_llm_config()
@@ -278,6 +292,8 @@ def create_app(
             return probe.models_body(probe.config_missing_report(str(exc)), q=q)
         if not _probe_applies(cfg.style):
             return await _unprobed_models_body(cfg, q)
+        if refresh and not _force_probe_allowed(request, authorization):
+            return _device_required_response()
         try:
             report = await probe.get_report(cfg, force=refresh, wait=False)
         except ProbeRateLimited as exc:
@@ -309,7 +325,11 @@ def create_app(
         return await _probe_report(force=False, wait=False)
 
     @app.post("/v1/copilot/models/probe")
-    async def post_models_probe():
+    async def post_models_probe(
+        request: Request, authorization: str | None = Header(default=None)
+    ):
+        if not _force_probe_allowed(request, authorization):
+            return _device_required_response()
         return await _probe_report(force=True, wait=True)
 
     @app.get("/v1/copilot/styles")

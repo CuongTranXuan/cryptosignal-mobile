@@ -528,6 +528,7 @@ async def test_refresh_rate_limit_and_retry_after(probe_env, tmp_path, monkeypat
     service = make_service(stub_transport(models=ROWS, chat=mixed_chat), clock=clock)
     app = make_app(service, tmp_path, monkeypatch)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        await client.get("/v1/copilot/health")
         first = await client.post("/v1/copilot/models/probe")
         clock.now += 10
         limited = await client.post("/v1/copilot/models/probe")
