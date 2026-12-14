@@ -17,6 +17,7 @@ from cryptosignal_copilot.candle_budget import (
 )
 from cryptosignal_copilot.chart_regime import detect_regime
 from cryptosignal_copilot.config import LlmConfig, load_default_candle_count
+from cryptosignal_copilot.connections import config_for
 from cryptosignal_copilot.drawing_gate import bar_seconds
 from cryptosignal_copilot.features import build_feature_sheet
 from cryptosignal_copilot.intent_prep import build_intent_check, validate_analyze_intent
@@ -137,11 +138,31 @@ async def prepare_analyze(
     cfg: LlmConfig,
     request: AnalyzeRequest,
     *,
+    owner: str | None = None,
     history_tokens: int = 0,
     model_health: ModelHealth | None = None,
 ) -> AnalyzePlan:
     intent = validate_analyze_intent(request.intent)
     request = request.model_copy(update={"intent": intent}, deep=True)
+
+    if request.connection_id:
+        if not owner:
+            raise AnalyzePrepError(
+                "connection_not_found",
+                404,
+                "Không tìm thấy kết nối",
+                request.connection_id,
+            )
+        try:
+            cfg = config_for(owner, request.connection_id)
+        except KeyError:
+            raise AnalyzePrepError(
+                "connection_not_found",
+                404,
+                "Không tìm thấy kết nối",
+                request.connection_id,
+            ) from None
+        model_health = None
 
     fallback_default = model_health.default_model if model_health else None
     model_id = (request.model or fallback_default or cfg.model).strip()

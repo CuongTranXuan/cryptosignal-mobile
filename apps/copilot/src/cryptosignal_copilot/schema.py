@@ -197,6 +197,7 @@ class AnalyzeRequest(BaseModel):
     reasoning_effort: str | None = None
     session_id: str | None = None
     intent: AnalyzeIntent | None = None
+    connection_id: str | None = None
 
 
 class SessionMessageMeta(BaseModel):
@@ -239,6 +240,7 @@ class CopilotSession(BaseModel):
     model_id: str
     reasoning_effort: str | None = None
     intent: AnalyzeIntent | None = None
+    connection_id: str | None = None
     chart: SessionChartContext
     messages: list[SessionMessage] = Field(default_factory=list)
 
@@ -309,6 +311,7 @@ class UpdateSessionRequest(BaseModel):
     intent: AnalyzeIntent | None = None
     chart: SessionChartContext | None = None
     messages: list[SessionMessage] | None = None
+    connection_id: str | None = None
 
     @field_validator("reasoning_effort", mode="before")
     @classmethod

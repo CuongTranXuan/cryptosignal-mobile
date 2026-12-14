@@ -246,6 +246,59 @@ def create_app(
             error_payload("device_required", ERR_DEVICE_REQUIRED), status_code=401
         )
 
+    async def _connection_models_body(owner: str | None, q: str | None):
+        """When the device has BYOK rows, list models from those connections only."""
+        if not owner:
+            return None
+        rows = llm_connections.list_connections(owner)
+        enabled = [row for row in rows if row.enabled]
+        if not enabled:
+            return None
+        merged: list[dict[str, Any]] = []
+        default_model: str | None = None
+        for row in enabled:
+            try:
+                conn_cfg = llm_connections.config_for(owner, row.id)
+            except KeyError:
+                continue
+            try:
+                snapshot = await catalog.get_snapshot(conn_cfg)
+            except Exception:
+                stale = catalog.stale_snapshot()
+                if stale is None:
+                    continue
+                snapshot = stale
+            if default_model is None and snapshot.default_model:
+                default_model = snapshot.default_model
+            models = list(snapshot.models)
+            if q and q.strip():
+                needle = q.strip().lower()
+                models = [
+                    m for m in models if needle in m.id.lower() or needle in m.label.lower()
+                ]
+            for model in models:
+                merged.append(
+                    {
+                        **model.to_api_dict(),
+                        "connection_id": row.id,
+                        "latency_ms": None,
+                        "status": "unverified",
+                    }
+                )
+        return {
+            "default_model": default_model,
+            "fetched_at": None,
+            "models": merged,
+            "requested_default": default_model,
+            "default_fallback": False,
+            "probed_at": None,
+            "ttl_s": int(probe.settings.ttl_s),
+            "stale": False,
+            "probe_in_progress": False,
+            "upstream_reachable": True,
+            "upstream_error": None,
+        }
+
     async def _unprobed_models_body(cfg, q: str | None):
         """Probe disabled (env or non-OpenAI style): previous catalog behaviour + new fields."""
         try:
@@ -287,6 +340,10 @@ def create_app(
         refresh: bool = Query(default=False),
         authorization: str | None = Header(default=None),
     ):
+        owner = request_owner(request.state)
+        connection_body = await _connection_models_body(owner, q)
+        if connection_body is not None:
+            return connection_body
         try:
             cfg = load_llm_config()
         except LlmConfigError as exc:
@@ -632,7 +689,9 @@ def create_app(
             )
 
         try:
-            await prepare_analyze(catalog, cfg, analyze_req, model_health=probe.model_health())
+            await prepare_analyze(
+                catalog, cfg, analyze_req, owner=owner, model_health=probe.model_health()
+            )
         except AnalyzePrepError as exc:
             return JSONResponse(
                 exc.payload(),
@@ -674,7 +733,11 @@ def create_app(
 
                     try:
                         run_plan = await prepare_analyze(
-                            catalog, cfg, current, model_health=probe.model_health()
+                            catalog,
+                            cfg,
+                            current,
+                            owner=owner,
+                            model_health=probe.model_health(),
                         )
                     except AnalyzePrepError as exc:
                         yield sse("error", exc.payload())

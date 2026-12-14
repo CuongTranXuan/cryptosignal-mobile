@@ -189,7 +189,15 @@ class SessionsStore:
         self, session_id: str, *, owner: str | None = None, **updates: Any
     ) -> CopilotSession:
         record = self.get_session(session_id, owner=owner)
-        allowed = {"title", "model_id", "chart", "messages", "reasoning_effort", "intent"}
+        allowed = {
+            "title",
+            "model_id",
+            "chart",
+            "messages",
+            "reasoning_effort",
+            "intent",
+            "connection_id",
+        }
         for key, value in updates.items():
             if key not in allowed:
                 continue
