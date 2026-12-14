@@ -28,12 +28,14 @@ import {
   type PatternShape,
 } from "./pattern-shape";
 
+export const ALL_INTERVALS = "*" as const;
+
 export const ChartViewSchema = z.object({ from: z.number().int(), to: z.number().int() });
 export type ChartView = z.infer<typeof ChartViewSchema>;
 
 export const ChartIndexEntrySchema = z.object({
   symbol: z.string().min(1),
-  interval: z.enum(INTERVALS),
+  interval: z.union([z.enum(INTERVALS), z.literal(ALL_INTERVALS)]),
   updated_at: z.number(),
   revision: z.number().int(),
   analyzed_at: z.number().nullable(),
@@ -48,7 +50,7 @@ export type ChartIndexResponse = z.infer<typeof ChartIndexResponseSchema>;
 /** Shapes/markers stay `unknown` here; {@link normalizeChartDoc} validates them one by one. */
 export const ChartStateDocWireSchema = z.object({
   symbol: z.string().min(1),
-  interval: z.enum(INTERVALS),
+  interval: z.union([z.enum(INTERVALS), z.literal(ALL_INTERVALS)]),
   revision: z.number().int(),
   updated_at: z.number(),
   shapes: z.array(z.unknown()),
@@ -62,8 +64,10 @@ export const ChartStateDocWireSchema = z.object({
 });
 export type ChartStateDocWire = z.infer<typeof ChartStateDocWireSchema>;
 
+export type ChartStorageInterval = Interval | typeof ALL_INTERVALS;
+
 export type ChartStateDoc = Omit<ChartStateDocWire, "shapes" | "markers" | "interval"> & {
-  interval: Interval;
+  interval: ChartStorageInterval;
   shapes: PatternShape[];
   markers: AgentMarker[];
 };
@@ -90,8 +94,8 @@ export type ChartStatePutBody = {
   revision?: number;
 };
 
-export function chartKey(sessionId: string, symbol: string, interval: Interval): string {
-  return `${sessionId}|${symbol.toUpperCase()}|${interval}`;
+export function chartKey(sessionId: string, symbol: string): string {
+  return `${sessionId}|${symbol.toUpperCase()}`;
 }
 
 const OPTIONAL_SHAPE_KEYS = ["agentId", "guardrail", "origin", "kept", "edited", "drawing_id"];
@@ -322,14 +326,9 @@ export function sanitizeChartPutBody(body: ChartStatePutBody): ChartStatePutBody
 
 export type ChartStateApi = {
   listCharts: (sessionId: string) => Promise<ChartIndexResponse>;
-  getChart: (sessionId: string, symbol: string, interval: Interval) => Promise<ChartStateDoc>;
-  putChart: (
-    sessionId: string,
-    symbol: string,
-    interval: Interval,
-    body: ChartStatePutBody,
-  ) => Promise<ChartStateDoc>;
-  deleteChart: (sessionId: string, symbol: string, interval: Interval) => Promise<void>;
+  getChart: (sessionId: string, symbol: string) => Promise<ChartStateDoc>;
+  putChart: (sessionId: string, symbol: string, body: ChartStatePutBody) => Promise<ChartStateDoc>;
+  deleteChart: (sessionId: string, symbol: string) => Promise<void>;
 };
 
 async function readBody(res: Response): Promise<ApiErrorBody> {
@@ -349,10 +348,10 @@ async function okJson(res: Response, fallback: string): Promise<unknown> {
   return res.json();
 }
 
-function chartPath(baseUrl: string, sessionId: string, symbol: string, interval: Interval): string {
+function chartPath(baseUrl: string, sessionId: string, symbol: string): string {
   return `${baseUrl}/v1/copilot/sessions/${encodeURIComponent(sessionId)}/charts/${encodeURIComponent(
     symbol.toUpperCase(),
-  )}/${encodeURIComponent(interval)}`;
+  )}/${encodeURIComponent(ALL_INTERVALS)}`;
 }
 
 /** Strip client-only fields; keep the chart-history flags the backend stores. */
@@ -374,23 +373,27 @@ export function createChartStateApi(
           "chart_index_failed",
         ),
       ),
-    getChart: async (sessionId, symbol, interval) =>
+    getChart: async (sessionId, symbol) =>
       parseChartStateDoc(
-        await okJson(await fetchImpl(chartPath(baseUrl, sessionId, symbol, interval)), "chart_get_failed"),
+        await okJson(await fetchImpl(chartPath(baseUrl, sessionId, symbol)), "chart_get_failed"),
       ),
-    putChart: async (sessionId, symbol, interval, body) =>
+    putChart: async (sessionId, symbol, body) =>
       parseChartStateDoc(
         await okJson(
-          await fetchImpl(chartPath(baseUrl, sessionId, symbol, interval), {
+          await fetchImpl(chartPath(baseUrl, sessionId, symbol), {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...body, shapes: body.shapes.map(shapeForChartState) }),
+            body: JSON.stringify({
+              ...body,
+              interval: ALL_INTERVALS,
+              shapes: body.shapes.map(shapeForChartState),
+            }),
           }),
           "chart_put_failed",
         ),
       ),
-    deleteChart: async (sessionId, symbol, interval) => {
-      const res = await fetchImpl(chartPath(baseUrl, sessionId, symbol, interval), { method: "DELETE" });
+    deleteChart: async (sessionId, symbol) => {
+      const res = await fetchImpl(chartPath(baseUrl, sessionId, symbol), { method: "DELETE" });
       if (!res.ok && res.status !== 404) {
         throw await chartApiError(res, "chart_delete_failed");
       }
@@ -419,13 +422,13 @@ export function createMockChartStateApi(): ChartStateApi {
         .sort((a, b) => b.updated_at - a.updated_at);
       return { charts };
     },
-    getChart: async (sessionId, symbol, interval) => {
-      const doc = docs.get(chartKey(sessionId, symbol, interval));
+    getChart: async (sessionId, symbol) => {
+      const doc = docs.get(chartKey(sessionId, symbol));
       if (!doc) throw notFound();
       return normalizeChartDoc(doc);
     },
-    putChart: async (sessionId, symbol, interval, body) => {
-      const key = chartKey(sessionId, symbol, interval);
+    putChart: async (sessionId, symbol, body) => {
+      const key = chartKey(sessionId, symbol);
       const current = docs.get(key);
       if ((current && body.revision !== current.revision) || (!current && body.revision != null)) {
         if (!current) throw notFound();
@@ -434,7 +437,7 @@ export function createMockChartStateApi(): ChartStateApi {
       const revision = (current?.revision ?? 0) + 1;
       const doc: ChartStateDocWire = {
         symbol: symbol.toUpperCase(),
-        interval,
+        interval: ALL_INTERVALS,
         revision,
         updated_at: Date.now() / 1000,
         shapes: body.shapes.map(shapeForChartState),
@@ -450,8 +453,8 @@ export function createMockChartStateApi(): ChartStateApi {
       docs.set(key, doc);
       return normalizeChartDoc(doc);
     },
-    deleteChart: async (sessionId, symbol, interval) => {
-      docs.delete(chartKey(sessionId, symbol, interval));
+    deleteChart: async (sessionId, symbol) => {
+      docs.delete(chartKey(sessionId, symbol));
     },
   };
 }

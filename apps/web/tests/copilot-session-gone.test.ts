@@ -151,9 +151,9 @@ describe("404 session_not_found: the session is gone (deleted or another device'
     let goneFor: string | null = null;
     const charts: ChartStateApi = {
       ...inner,
-      getChart: async (sid, sym, tf) => {
+      getChart: async (sid, sym) => {
         if (sid === goneFor) throw gone();
-        return inner.getChart(sid, sym, tf);
+        return inner.getChart(sid, sym);
       },
     };
     await boot({ charts });

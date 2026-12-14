@@ -27,6 +27,7 @@ import {
 } from "./copilot-strings";
 import {
   chartConflictCurrent,
+  ALL_INTERVALS,
   chartKey,
   chartInvalidNotice,
   chartTooLargeNotice,
@@ -147,9 +148,9 @@ export function resetChartHistoryForTests(): void {
   });
 }
 
-function parseKey(key: string): { sessionId: string; symbol: string; interval: Interval } {
-  const [sessionId = "", symbol = "", interval = "1h"] = key.split("|");
-  return { sessionId, symbol, interval: interval as Interval };
+function parseKey(key: string): { sessionId: string; symbol: string } {
+  const [sessionId = "", symbol = ""] = key.split("|");
+  return { sessionId, symbol: symbol.toUpperCase() };
 }
 
 function pairOf(symbol: string, interval: Interval): string {
@@ -160,7 +161,7 @@ export function currentChartKey(): string | null {
   const { sessionId, supported } = useChartHistoryStore.getState();
   if (!api || !supported || !sessionId) return null;
   const chart = useChartStore.getState();
-  return chartKey(sessionId, chart.symbol, chart.interval);
+  return chartKey(sessionId, chart.symbol);
 }
 
 function localSnapshot(): Snapshot {
@@ -190,19 +191,19 @@ function setDocMeta(key: string, meta: ChartDocMeta): void {
 }
 
 function upsertIndexEntry(key: string, doc: ChartStateDoc): void {
-  const { sessionId, symbol, interval } = parseKey(key);
+  const { sessionId, symbol } = parseKey(key);
   const state = useChartHistoryStore.getState();
   if (state.sessionId !== sessionId) return;
   const entry: ChartIndexEntry = {
     symbol: doc.symbol || symbol,
-    interval: doc.interval || interval,
+    interval: doc.interval === ALL_INTERVALS ? ALL_INTERVALS : doc.interval,
     updated_at: doc.updated_at,
     revision: doc.revision,
     analyzed_at: doc.analyzed_at ?? null,
     shape_count: doc.shapes.length,
     has_analysis: doc.analysis != null,
   };
-  const rest = state.index.filter((e) => !(e.symbol === entry.symbol && e.interval === entry.interval));
+  const rest = state.index.filter((e) => e.symbol !== entry.symbol);
   useChartHistoryStore.setState({
     index: [entry, ...rest].sort((a, b) => b.updated_at - a.updated_at),
   });
@@ -380,17 +381,17 @@ function paintAnalysis(raw: Record<string, unknown> | null): void {
 
 async function doSave(key: string, snap: Snapshot): Promise<void> {
   if (!api) return;
-  const { sessionId, symbol, interval } = parseKey(key);
+  const { sessionId, symbol } = parseKey(key);
   const meta = useChartHistoryStore.getState().docs[key];
   try {
-    onSaved(key, await api.putChart(sessionId, symbol, interval, putBody(snap, meta, meta?.revision ?? null)));
+    onSaved(key, await api.putChart(sessionId, symbol, putBody(snap, meta, meta?.revision ?? null)));
     return;
   } catch (err) {
     const current = chartConflictCurrent(err);
     if (current) {
       const merged = { ...snap, ...mergeChartConflict(current, snap.shapes, snap.markers, meta?.savedShapeIds ?? []) };
       try {
-        const saved = await api.putChart(sessionId, symbol, interval, putBody(merged, metaFromDoc(current), current.revision));
+        const saved = await api.putChart(sessionId, symbol, putBody(merged, metaFromDoc(current), current.revision));
         onSaved(key, saved);
         if (currentChartKey() === key) {
           paintShapesAndMarkers(saved.shapes, saved.markers);
@@ -404,7 +405,7 @@ async function doSave(key: string, snap: Snapshot): Promise<void> {
     if (isChartStateNotFound(err) && meta?.revision != null) {
       // Doc was cleared elsewhere: create it again from the local state.
       try {
-        onSaved(key, await api.putChart(sessionId, symbol, interval, putBody(snap, meta, null)));
+        onSaved(key, await api.putChart(sessionId, symbol, putBody(snap, meta, null)));
       } catch (createErr) {
         failSave(key, snap, createErr, CHART_HISTORY_SAVE_FAILED);
       }
@@ -470,7 +471,8 @@ export function notifyChartViewChanged(): void {
 }
 
 function queuePaint(key: string, paint: () => void): void {
-  const { symbol, interval } = parseKey(key);
+  const { symbol } = parseKey(key);
+  const interval = useChartStore.getState().interval;
   if (!waitForCandles || candlesReadyPair === pairOf(symbol, interval)) {
     pendingPaint = null;
     paint();
@@ -534,14 +536,15 @@ function legacyForKey(legacy: Legacy | undefined, symbol: string, interval: Inte
 async function loadChart(key: string, legacy?: Legacy): Promise<void> {
   if (!api) return;
   const token = ++loadToken;
-  const { sessionId, symbol, interval } = parseKey(key);
+  const { sessionId, symbol } = parseKey(key);
+  const interval = useChartStore.getState().interval;
   pendingPaint = null;
   useChartHistoryStore.setState({ loadingKey: key });
-  // Clear at once so the previous timeframe's drawings never flash on the new one.
+  // Clear at once so the previous chart's drawings never flash during load.
   paintShapesAndMarkers([], []);
   useCopilotSessionStore.getState().clearAnalyzeStreamState();
   try {
-    const doc = await api.getChart(sessionId, symbol, interval);
+    const doc = await api.getChart(sessionId, symbol);
     if (token !== loadToken) return;
     queuePaint(key, () => {
       paintDoc(key, doc);

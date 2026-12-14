@@ -70,15 +70,15 @@ function spyApi(inner: ChartStateApi = createMockChartStateApi()) {
   const calls = { get: 0, put: [] as Array<{ key: string; body: Record<string, unknown> }> };
   const api: ChartStateApi = {
     listCharts: (sid) => inner.listCharts(sid),
-    getChart: async (sid, sym, tf) => {
+    getChart: async (sid, sym) => {
       calls.get += 1;
-      return inner.getChart(sid, sym, tf);
+      return inner.getChart(sid, sym);
     },
-    putChart: async (sid, sym, tf, body) => {
-      calls.put.push({ key: `${sym}|${tf}`, body: body as unknown as Record<string, unknown> });
-      return inner.putChart(sid, sym, tf, body);
+    putChart: async (sid, sym, body) => {
+      calls.put.push({ key: sym, body: body as unknown as Record<string, unknown> });
+      return inner.putChart(sid, sym, body);
     },
-    deleteChart: (sid, sym, tf) => inner.deleteChart(sid, sym, tf),
+    deleteChart: (sid, sym) => inner.deleteChart(sid, sym),
   };
   return { api, calls, inner };
 }
@@ -248,33 +248,31 @@ describe("chart history controller", () => {
     expect(calls.put[1]?.body.revision).toBe(1);
   });
 
-  it("switch timeframe and back restores the drawings (round trip, no stale overlays)", async () => {
+  it("switch timeframe keeps the same symbol drawings (round trip, no stale overlays)", async () => {
     const { api, calls } = spyApi();
     const sid = await bootSession(api);
-    await api.putChart(sid, "BTCUSDT", "1h", { shapes: [shape("h1"), shape("h2")] });
-    await api.putChart(sid, "BTCUSDT", "4h", { shapes: [shape("f1", "4h")] });
+    await api.putChart(sid, "BTCUSDT", { shapes: [shape("h1"), shape("h2"), shape("f1", "4h")] });
 
     switchChart("BTCUSDT", "4h");
-    // Old drawings are cleared synchronously while the 4h doc loads.
     expect(ids()).toEqual([]);
     expect(useChartHistoryStore.getState().loadingKey).toBe(currentChartKey());
     await flushAsync();
-    expect(ids()).toEqual(["f1"]);
+    expect(ids()).toEqual(["h1", "h2", "f1"]);
 
     switchChart("BTCUSDT", "1h");
     await flushAsync();
-    expect(ids()).toEqual(["h1", "h2"]);
+    expect(ids()).toEqual(["h1", "h2", "f1"]);
 
     switchChart("BTCUSDT", "30m");
     await flushAsync();
-    expect(ids()).toEqual([]); // 404 → clean
-    expect(calls.put.filter((c) => c.key !== "BTCUSDT|1h" && c.key !== "BTCUSDT|4h")).toHaveLength(0);
+    expect(ids()).toEqual(["h1", "h2", "f1"]);
+    expect(calls.put.filter((c) => c.key !== "BTCUSDT")).toHaveLength(0);
   });
 
   it("a pending edit is saved before switching away", async () => {
     const { api, calls } = spyApi();
     const sid = await bootSession(api);
-    await api.putChart(sid, "BTCUSDT", "1h", { shapes: [shape("h1")] });
+    await api.putChart(sid, "BTCUSDT", { shapes: [shape("h1")] });
     switchChart("BTCUSDT", "4h");
     await flushAsync();
     switchChart("BTCUSDT", "1h");
@@ -284,15 +282,15 @@ describe("chart history controller", () => {
     switchChart("BTCUSDT", "4h"); // before the debounce fires
     await flushAsync();
     expect(calls.put.length).toBe(before + 1);
-    expect(calls.put.at(-1)?.key).toBe("BTCUSDT|1h");
-    const saved = await api.getChart(sid, "BTCUSDT", "1h");
+    expect(calls.put.at(-1)?.key).toBe("BTCUSDT");
+    const saved = await api.getChart(sid, "BTCUSDT");
     expect(saved.shapes[0]?.kept).toBe(true);
   });
 
   it("pins survive a reload: session re-activation paints the saved kept shape", async () => {
     const { api } = spyApi();
     const sid = await bootSession(api);
-    await api.putChart(sid, "BTCUSDT", "1h", { shapes: [shape("k", "1h", { kept: true }), shape("x")] });
+    await api.putChart(sid, "BTCUSDT", { shapes: [shape("k", "1h", { kept: true }), shape("x")] });
     // Simulate a reload: activate the same session again from scratch.
     useShapeStore.getState().clearAll();
     await useCopilotSessionStore.getState().bootstrap();
@@ -306,13 +304,13 @@ describe("chart history controller", () => {
     const inner = createMockChartStateApi();
     const { api, calls } = spyApi(inner);
     const sid = await bootSession(api);
-    await inner.putChart(sid, "BTCUSDT", "1h", { shapes: [shape("h1")] });
+    await inner.putChart(sid, "BTCUSDT", { shapes: [shape("h1")] });
     switchChart("BTCUSDT", "4h");
     await flushAsync();
     switchChart("BTCUSDT", "1h");
     await flushAsync();
     // Someone else (another tab / analyze) saves revision 2 with a new AI shape.
-    await inner.putChart(sid, "BTCUSDT", "1h", { shapes: [shape("srv")], revision: 1 });
+    await inner.putChart(sid, "BTCUSDT", { shapes: [shape("srv")], revision: 1 });
 
     useShapeStore.getState().addCommitted(shape("mine", "1h", { source: "human", origin: "user" }));
     await new Promise((r) => setTimeout(r, CHART_SAVE_DEBOUNCE_MS + 20));
@@ -381,7 +379,7 @@ describe("chart history controller", () => {
     await useCopilotSessionStore.getState().switchSession(sid);
     await flushAsync();
     expect(ids()).toEqual(["old1"]);
-    expect(calls.put.at(-1)).toMatchObject({ key: "BTCUSDT|1h" });
+    expect(calls.put.at(-1)).toMatchObject({ key: "BTCUSDT" });
     expect(calls.put.at(-1)?.body.revision).toBeUndefined();
   });
 });

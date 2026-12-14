@@ -2,7 +2,7 @@
 
 import { chartKey } from "../lib/chart-state";
 import { cleanSummaryText } from "../lib/summary-text";
-import { intervalOrder, switchChart, useChartHistoryStore } from "../lib/chart-history";
+import { switchChart, useChartHistoryStore } from "../lib/chart-history";
 import {
   CHART_HISTORY_LABEL,
   CHART_HISTORY_LOADING,
@@ -14,9 +14,7 @@ import {
   chartHistoryChipLabel,
 } from "../lib/copilot-strings";
 import { useChartStore } from "../lib/stores/chart-store";
-import { INTERVAL_LABELS } from "../lib/terminal-controls";
-
-/** Timeframes analyzed/drawn in this session; click to flip between them. */
+/** Symbols with saved drawings in this session; click to switch symbol. */
 export function ChartHistoryBar() {
   const symbol = useChartStore((s) => s.symbol);
   const interval = useChartStore((s) => s.interval);
@@ -31,19 +29,22 @@ export function ChartHistoryBar() {
 
   if (!supported || !sessionId) return null;
 
-  const key = chartKey(sessionId, symbol, interval);
+  const key = chartKey(sessionId, symbol);
   const loading = loadingKey === key;
   const summary = loading ? null : cleanSummaryText(docs[key]?.summary_text);
   const unsaved = unsavedAll[key] ?? null;
-  const entries = index
-    .filter((e) => e.analyzed_at != null || e.shape_count > 0)
-    .sort((a, b) => {
-      const aCur = a.symbol === symbol ? 0 : 1;
-      const bCur = b.symbol === symbol ? 0 : 1;
-      if (aCur !== bCur) return aCur - bCur;
-      if (a.symbol !== b.symbol) return a.symbol.localeCompare(b.symbol);
-      return intervalOrder(a.interval) - intervalOrder(b.interval);
-    });
+  const bySymbol = new Map<string, (typeof index)[number]>();
+  for (const e of index) {
+    if (e.analyzed_at == null && e.shape_count === 0) continue;
+    const prev = bySymbol.get(e.symbol);
+    if (!prev || e.updated_at > prev.updated_at) bySymbol.set(e.symbol, e);
+  }
+  const entries = [...bySymbol.values()].sort((a, b) => {
+    const aCur = a.symbol === symbol ? 0 : 1;
+    const bCur = b.symbol === symbol ? 0 : 1;
+    if (aCur !== bCur) return aCur - bCur;
+    return a.symbol.localeCompare(b.symbol);
+  });
 
   return (
     <div
@@ -53,21 +54,15 @@ export function ChartHistoryBar() {
       <span className="flex-none">{CHART_HISTORY_LABEL}:</span>
       {entries.length === 0 && !loading && <span className="flex-none text-[#5e6673]">—</span>}
       {entries.map((e) => {
-        const active = e.symbol === symbol && e.interval === interval;
-        const tf = INTERVAL_LABELS[e.interval] ?? e.interval;
-        const label = chartHistoryChipLabel(
-          e.symbol === symbol ? tf : `${e.symbol} ${tf}`,
-          e.shape_count,
-          e.analyzed_at,
-          e.updated_at,
-        );
+        const active = e.symbol === symbol;
+        const label = chartHistoryChipLabel(e.symbol, e.shape_count, e.analyzed_at, e.updated_at);
         return (
           <button
-            key={`${e.symbol}|${e.interval}`}
+            key={e.symbol}
             type="button"
-            data-testid={`chart-history-chip-${e.symbol}-${e.interval}`}
+            data-testid={`chart-history-chip-${e.symbol}`}
             aria-pressed={active}
-            onClick={() => switchChart(e.symbol, e.interval)}
+            onClick={() => switchChart(e.symbol, interval)}
             className={`flex-none rounded border px-2 py-0.5 font-[family-name:var(--font-plex-mono)] hover:bg-[#2b313a] ${
               active
                 ? "border-[#f0b90b] bg-[#2b313a] font-bold text-[#f0b90b]"

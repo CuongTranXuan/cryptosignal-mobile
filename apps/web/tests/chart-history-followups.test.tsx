@@ -82,11 +82,11 @@ function failingApi(failures: unknown[]) {
   const puts: string[][] = [];
   const api: ChartStateApi = {
     ...inner,
-    putChart: async (sid, sym, tf, body) => {
+    putChart: async (sid, sym, body) => {
       puts.push(body.shapes.map((s) => s.id));
       const next = failures.shift();
       if (next) throw next;
-      return inner.putChart(sid, sym, tf, body);
+      return inner.putChart(sid, sym, body);
     },
   };
   return { api, inner, puts };
@@ -165,7 +165,7 @@ describe("(1) chart save retry with backoff on 5xx / network", () => {
       }),
     );
     const client = createChartStateApi({ baseUrl: "http://copilot.test", fetchImpl: fetchImpl as unknown as typeof fetch });
-    const err = await client.getChart("s1", "BTCUSDT", "1h").catch((e: unknown) => e);
+    const err = await client.getChart("s1", "BTCUSDT").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CopilotApiError);
     expect((err as CopilotApiError).retryAfterMs).toBe(5000);
     expect(classifyChartSaveError(err)).toBe("retry");
@@ -194,7 +194,7 @@ describe("(1) chart save retry with backoff on 5xx / network", () => {
     await flushAsync();
     expect(puts).toEqual([["u1"], ["u1", "u2"], ["u1", "u2"]]);
     expect(useChartHistoryStore.getState().unsaved[key]).toBeUndefined();
-    expect((await inner.getChart(sid, "BTCUSDT", "1h")).shapes.map((s) => s.id)).toEqual(["u1", "u2"]);
+    expect((await inner.getChart(sid, "BTCUSDT")).shapes.map((s) => s.id)).toEqual(["u1", "u2"]);
     await vi.advanceTimersByTimeAsync(120_000);
     expect(puts).toHaveLength(3); // stopped once saved
   });
@@ -202,17 +202,17 @@ describe("(1) chart save retry with backoff on 5xx / network", () => {
   it("switching away and back while unsaved keeps showing the local edits", async () => {
     const { api, inner } = failingApi([http(502), http(502)]);
     const sid = await bootSession(api);
-    await inner.putChart(sid, "BTCUSDT", "4h", { shapes: [{ ...userShape("f1"), interval: "4h" }] });
+    await inner.putChart(sid, "BTCUSDT", { shapes: [{ ...userShape("f1"), interval: "4h" }] });
     const key = currentChartKey()!;
     useShapeStore.getState().setChartShapes([userShape("u1")]);
     vi.useFakeTimers();
     await saveChartNow(key);
     switchChart("BTCUSDT", "4h");
     await flushAsync();
-    expect(ids()).toEqual(["f1"]);
+    expect(ids()).toEqual(["u1"]);
     switchChart("BTCUSDT", "1h");
     await flushAsync();
-    expect(ids()).toEqual(["u1"]); // not the (missing) server doc
+    expect(ids()).toEqual(["u1"]);
     expect(useChartHistoryStore.getState().unsaved[key]).toBe("retrying");
   });
 
@@ -224,7 +224,7 @@ describe("(1) chart save retry with backoff on 5xx / network", () => {
     vi.useFakeTimers();
     await saveChartNow(key);
     // Meanwhile an analyze run saved server-side.
-    await inner.putChart(sid, "BTCUSDT", "1h", {
+    await inner.putChart(sid, "BTCUSDT", {
       shapes: [{ ...userShape("ai1"), source: "agent", origin: "ai" }],
     });
     await vi.advanceTimersByTimeAsync(2000);

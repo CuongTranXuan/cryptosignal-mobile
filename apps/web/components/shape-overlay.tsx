@@ -13,7 +13,7 @@ import { shapeDisplayName } from "../lib/shape-labels";
 import { CHART_ACTIVE_LAYERS, CHART_GHOST_PREVIEW } from "../lib/copilot-strings";
 import { buildHumanShape, shouldAutoCommit } from "../lib/human-draw";
 import { mapShapeToPixels, mapZoneToRect, pixelsToPoint } from "../lib/overlay-map";
-import type { PatternShape } from "../lib/pattern-shape";
+import { shapeVisibleOnInterval, type PatternShape } from "../lib/pattern-shape";
 import { useChartStore } from "../lib/stores/chart-store";
 import { useDrawToolStore } from "../lib/stores/draw-tool-store";
 import { getCopilotFeedbackClient } from "../lib/copilot-feedback-host";
@@ -186,8 +186,9 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
     [addDraftPoint, coordApiRef, finishWithPoints, tool],
   );
 
-  const committed = shapes.filter((s) => s.status === "committed");
-  const previews = shapes.filter((s) => s.status === "preview");
+  const onInterval = shapes.filter((s) => shapeVisibleOnInterval(s, interval));
+  const committed = onInterval.filter((s) => s.status === "committed");
+  const previews = onInterval.filter((s) => s.status === "preview");
   const drawing = tool !== "none";
 
   const draftPixels =
@@ -246,7 +247,7 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
       >
-        {shapes.map((shape) => {
+        {onInterval.map((shape) => {
           if (!api) return null;
           if (shape.kind === "zone") {
             return renderZone(shape, api, size.w, selectedId, dragRef, !drawing);

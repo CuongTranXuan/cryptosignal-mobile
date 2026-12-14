@@ -31,6 +31,7 @@ export const PatternShapeSchema = z
     kept: z.boolean().optional(),
     edited: z.boolean().optional(),
     drawing_id: z.string().min(1).optional(),
+    show_on: z.array(z.enum(INTERVALS)).nullable().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -49,6 +50,13 @@ export const PatternShapeSchema = z
 
 export type PatternShape = z.infer<typeof PatternShapeSchema>;
 export const parsePatternShape = (input: unknown): PatternShape => PatternShapeSchema.parse(input);
+
+/** `show_on` null, missing, or [] → visible on every timeframe; otherwise only listed intervals. */
+export function shapeVisibleOnInterval(shape: PatternShape, liveInterval: Interval): boolean {
+  const showOn = shape.show_on;
+  if (showOn == null || showOn.length === 0) return true;
+  return showOn.includes(liveInterval);
+}
 
 /** Server-built drawing anchors (C.13). `side` is wire metadata only; chart uses neutral styling. */
 export const AgentMarkerSchema = z

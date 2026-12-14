@@ -85,9 +85,9 @@ async function setup(): Promise<string> {
   configureChartHistory({
     api: {
       ...inner,
-      putChart: async (sid, sym, tf, body) => {
+      putChart: async (sid, sym, body) => {
         puts.push({ revision: body.revision, ids: body.shapes.map((s) => s.id) });
-        return inner.putChart(sid, sym, tf, body);
+        return inner.putChart(sid, sym, body);
       },
     },
   });
@@ -104,8 +104,8 @@ async function setup(): Promise<string> {
 /** Fake server: saves the run into the chart doc (like analyze with session_id) and streams it. */
 async function serverSave(shapes: PatternShape[]): Promise<number> {
   const sid = useCopilotSessionStore.getState().activeSessionId!;
-  const current = await inner.getChart(sid, "BTCUSDT", "1h").catch(() => null);
-  const doc = await inner.putChart(sid, "BTCUSDT", "1h", {
+  const current = await inner.getChart(sid, "BTCUSDT").catch(() => null);
+  const doc = await inner.putChart(sid, "BTCUSDT", {
     shapes,
     ...(current ? { revision: current.revision } : {}),
   });
