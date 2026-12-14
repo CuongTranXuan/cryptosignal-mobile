@@ -12,7 +12,13 @@ import type { ChartCoordinateApi } from "../lib/chart-api";
 import { shapeDisplayName } from "../lib/shape-labels";
 import { CHART_ACTIVE_LAYERS, CHART_GHOST_PREVIEW } from "../lib/copilot-strings";
 import { buildHumanShape, shouldAutoCommit } from "../lib/human-draw";
-import { mapShapeToPixels, mapZoneToRect, pixelsToPoint } from "../lib/overlay-map";
+import { snapPriceToNearestCandleOhlc } from "../lib/magnet-snap";
+import {
+  extendedTrendlineEndpoints,
+  mapShapeToPixels,
+  mapZoneToRect,
+  pixelsToPoint,
+} from "../lib/overlay-map";
 import { shapeVisibleOnInterval, type PatternShape } from "../lib/pattern-shape";
 import { useChartStore } from "../lib/stores/chart-store";
 import { useDrawToolStore } from "../lib/stores/draw-tool-store";
@@ -70,6 +76,7 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [magnetOn, setMagnetOn] = useState(false);
   const dragRef = useRef<DragState | null>(null);
   const [, bump] = useState(0);
 
@@ -114,6 +121,8 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
       const y = e.clientY - rect.top;
 
       if (drag.kind === "point") {
+        const lockedShape = useShapeStore.getState().shapes.find((s) => s.id === drag.shapeId);
+        if (lockedShape?.locked) return;
         const next = pixelsToPoint(x, y, coord);
         if (next == null) return;
         const points = drag.points.map((p, i) => (i === drag.index ? next : p));
@@ -123,6 +132,8 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
         return;
       }
 
+      const lockedZone = useShapeStore.getState().shapes.find((s) => s.id === drag.shapeId);
+      if (lockedZone?.locked) return;
       const price = coord.coordinateToPrice(y);
       if (price == null) return;
       let low = drag.low;
@@ -173,7 +184,11 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
         }
         time = best;
       }
-      const point = { time, price: raw.price };
+      let price = raw.price;
+      if (magnetOn) {
+        price = snapPriceToNearestCandleOhlc(time, price, candles);
+      }
+      const point = { time, price };
       e.stopPropagation();
       e.preventDefault();
 
@@ -183,7 +198,7 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
         finishWithPoints(nextPoints, tool);
       }
     },
-    [addDraftPoint, coordApiRef, finishWithPoints, tool],
+    [addDraftPoint, coordApiRef, finishWithPoints, magnetOn, tool],
   );
 
   const onInterval = shapes.filter((s) => shapeVisibleOnInterval(s, interval));
@@ -248,11 +263,11 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
         onPointerLeave={endDrag}
       >
         {onInterval.map((shape) => {
-          if (!api) return null;
+          if (!api || shape.hidden) return null;
           if (shape.kind === "zone") {
             return renderZone(shape, api, size.w, selectedId, dragRef, !drawing);
           }
-          return renderPath(shape, api, selectedId, dragRef, select, !drawing);
+          return renderPath(shape, api, size.w, selectedId, dragRef, select, !drawing);
         })}
         {draftPixels.length >= 2 && (
           <path
@@ -276,7 +291,11 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
         ))}
       </svg>
 
-      <DrawToolbar onFinishPolyline={onFinishPolyline} />
+      <DrawToolbar
+        onFinishPolyline={onFinishPolyline}
+        magnetOn={magnetOn}
+        onMagnetChange={setMagnetOn}
+      />
     </div>
   );
 }
@@ -326,6 +345,7 @@ function renderZone(
             className="pointer-events-auto"
             style={{ cursor: "ns-resize" }}
             onPointerDown={(e) => {
+              if (shape.locked) return;
               e.stopPropagation();
               e.currentTarget.setPointerCapture(e.pointerId);
               dragRef.current = {
@@ -348,6 +368,7 @@ function renderZone(
             className="pointer-events-auto"
             style={{ cursor: "ns-resize" }}
             onPointerDown={(e) => {
+              if (shape.locked) return;
               e.stopPropagation();
               e.currentTarget.setPointerCapture(e.pointerId);
               dragRef.current = {
@@ -369,6 +390,7 @@ function renderZone(
 function renderPath(
   shape: PatternShape,
   api: ChartCoordinateApi,
+  paneWidth: number,
   selectedId: string | null,
   dragRef: MutableRefObject<DragState | null>,
   select: (id: string | null) => void,
@@ -379,7 +401,16 @@ function renderPath(
   const stroke = shapeStroke(shape);
   const dash = shape.status === "preview" ? "6 4" : undefined;
   const selected = selectedId === shape.id;
-  const d = pixels.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+  let d: string;
+  if (shape.kind === "trendline" && shape.extend && shape.extend !== "none") {
+    const seg = extendedTrendlineEndpoints(pixels[0]!, pixels[1]!, paneWidth, shape.extend);
+    d = `M ${seg.x1} ${seg.y1} L ${seg.x2} ${seg.y2}`;
+  } else if (shape.kind === "trendline") {
+    const seg = extendedTrendlineEndpoints(pixels[0]!, pixels[1]!, paneWidth, null);
+    d = `M ${seg.x1} ${seg.y1} L ${seg.x2} ${seg.y2}`;
+  } else {
+    d = pixels.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+  }
 
   return (
     <g key={shape.id}>
@@ -409,7 +440,7 @@ function renderPath(
           className={interactive ? "pointer-events-auto" : "pointer-events-none"}
           style={{ cursor: interactive ? (selected ? "grab" : "pointer") : "default" }}
           onPointerDown={(e) => {
-            if (!interactive) return;
+            if (!interactive || shape.locked) return;
             e.stopPropagation();
             select(shape.id);
             e.currentTarget.setPointerCapture(e.pointerId);

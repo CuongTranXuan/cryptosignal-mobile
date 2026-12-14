@@ -14,20 +14,34 @@ export function buildHumanShape(args: {
   interval: Interval;
 }): PatternShape | null {
   const { tool, points, symbol, interval } = args;
-  if (tool === "trendline") {
+  if (tool === "trendline" || tool === "hline" || tool === "ray") {
     if (points.length !== 2) return null;
+    let outPoints = points;
+    let extend: PatternShape["extend"] | undefined;
+    if (tool === "hline") {
+      const price = points[0]!.price;
+      outPoints = [
+        { time: points[0]!.time, price },
+        { time: points[1]!.time, price },
+      ];
+      extend = "both";
+    } else if (tool === "ray") {
+      extend = "right";
+    }
     return {
       id: newHumanShapeId("trendline"),
       symbol,
       interval,
       kind: "trendline",
-      name: "Human trendline",
+      name:
+        tool === "hline" ? "Horizontal line" : tool === "ray" ? "Ray" : "Human trendline",
       status: "committed",
       source: "human",
       confidence: 1,
-      points,
+      points: outPoints,
       priceLow: null,
       priceHigh: null,
+      ...(extend != null ? { extend } : {}),
     };
   }
   if (tool === "polyline") {
@@ -68,6 +82,8 @@ export function buildHumanShape(args: {
 }
 
 export function shouldAutoCommit(tool: DrawTool, pointCount: number): boolean {
-  if (tool === "trendline" || tool === "zone") return pointCount >= 2;
+  if (tool === "trendline" || tool === "hline" || tool === "ray" || tool === "zone") {
+    return pointCount >= 2;
+  }
   return false;
 }

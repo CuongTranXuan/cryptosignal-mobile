@@ -26,6 +26,10 @@ WIRE_SHAPE_TOP_KEYS = frozenset(
         "edited",
         "drawing_id",
         "show_on",
+        "extend",
+        "label",
+        "locked",
+        "hidden",
     }
 )
 WIRE_POINT_KEYS = frozenset({"time", "price"})

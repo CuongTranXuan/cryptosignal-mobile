@@ -56,6 +56,7 @@ type ShapeState = {
   keep: (id: string) => void;
   patchPoints: (id: string, points: Point[]) => void;
   patchZone: (id: string, low: number, high: number) => void;
+  patchFlags: (id: string, flags: { locked?: boolean; hidden?: boolean }) => void;
   select: (id: string | null) => void;
   remove: (id: string) => void;
   clearAll: () => void;
@@ -149,6 +150,13 @@ export const useShapeStore = create<ShapeState>((set, get) => ({
       shapes: get().shapes.map((s) =>
         s.id === id ? { ...s, priceLow: low, priceHigh: high, edited: true } : s,
       ),
+    });
+    notifyUserEdit();
+  },
+
+  patchFlags: (id, flags) => {
+    set({
+      shapes: get().shapes.map((s) => (s.id === id ? { ...s, ...flags, edited: true } : s)),
     });
     notifyUserEdit();
   },

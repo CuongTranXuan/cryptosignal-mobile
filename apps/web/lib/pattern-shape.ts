@@ -32,6 +32,10 @@ export const PatternShapeSchema = z
     edited: z.boolean().optional(),
     drawing_id: z.string().min(1).optional(),
     show_on: z.array(z.enum(INTERVALS)).nullable().optional(),
+    extend: z.enum(["none", "right", "both"]).nullable().optional(),
+    label: z.string().nullable().optional(),
+    locked: z.boolean().optional(),
+    hidden: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

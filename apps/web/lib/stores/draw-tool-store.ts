@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { PatternShape } from "../pattern-shape";
 
-export type DrawTool = "none" | "trendline" | "polyline" | "zone";
+export type DrawTool = "none" | "trendline" | "hline" | "ray" | "polyline" | "zone";
 
 type Point = PatternShape["points"][number];
 

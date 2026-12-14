@@ -12,6 +12,33 @@ export type InverseCoordinateApi = {
 
 export type PixelPoint = { x: number; y: number };
 
+export function extendedTrendlineEndpoints(
+  p0: PixelPoint,
+  p1: PixelPoint,
+  paneWidth: number,
+  extend: PatternShape["extend"],
+): { x1: number; y1: number; x2: number; y2: number } {
+  const mode = extend ?? "none";
+  if (mode === "none") {
+    return { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y };
+  }
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  if (Math.abs(dx) < 1e-9) {
+    const y = p0.y;
+    if (mode === "both") {
+      return { x1: 0, y1: y, x2: paneWidth, y2: y };
+    }
+    return { x1: p0.x, y1: y, x2: paneWidth, y2: y };
+  }
+  const slope = dy / dx;
+  const yAt = (x: number) => p0.y + slope * (x - p0.x);
+  if (mode === "both") {
+    return { x1: 0, y1: yAt(0), x2: paneWidth, y2: yAt(paneWidth) };
+  }
+  return { x1: p0.x, y1: p0.y, x2: paneWidth, y2: yAt(paneWidth) };
+}
+
 export function mapShapeToPixels(
   shape: PatternShape,
   api: ForwardCoordinateApi,

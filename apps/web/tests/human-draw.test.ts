@@ -39,6 +39,21 @@ describe("human-draw", () => {
     expect(shouldAutoCommit("polyline", 3)).toBe(false);
   });
 
+  it("horizontal line is a trendline with equal prices", () => {
+    const shape = buildHumanShape({
+      tool: "hline",
+      points: [
+        { time: 1, price: 10 },
+        { time: 2, price: 12 },
+      ],
+      symbol: "BTCUSDT",
+      interval: "1h",
+    });
+    expect(shape?.kind).toBe("trendline");
+    expect(shape?.points[0].price).toBe(shape?.points[1].price);
+    expect(shape?.extend).toBe("both");
+  });
+
   it("parses human source shapes", () => {
     const shape = buildHumanShape({
       tool: "trendline",

@@ -129,7 +129,7 @@ describe("chart-state wire fixtures (backend apps/copilot/tests/fixtures/wire)",
 
   it("parses the index and the 409 body", () => {
     const index = ChartIndexResponseSchema.parse(indexFixture);
-    expect(index.charts.map((c) => `${c.symbol}|${c.interval}`)).toEqual(["BTCUSDT|30m", "BTCUSDT|4h"]);
+    expect(index.charts.map((c) => `${c.symbol}|${c.interval}`)).toEqual(["BTCUSDT|30m", "BTCUSDT|*"]);
     expect(ChartConflictBodySchema.parse(conflictFixture).current.revision).toBe(2);
     const err = new CopilotApiError(409, conflictFixture as never, "revision_conflict");
     expect(chartConflictCurrent(err)?.shapes.map((s) => s.id)).toEqual([

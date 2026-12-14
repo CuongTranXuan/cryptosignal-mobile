@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 INTERVALS = ("1m", "15m", "30m", "1h", "4h", "1d")
 Interval = Literal["1m", "15m", "30m", "1h", "4h", "1d"]
 Kind = Literal["trendline", "polyline", "zone"]
+ExtendMode = Literal["none", "right", "both"]
 Status = Literal["preview", "committed"]
 # Trading-order keys. PatternShape forbids `side` as an order field.
 # AgentMarker.side is signal direction (buy|sell|neutral), not an order.
@@ -48,6 +49,17 @@ class Point(BaseModel):
     price: float
 
 
+def _omit_shape_wire_defaults(data: dict[str, Any]) -> dict[str, Any]:
+    for key in ("extend", "label"):
+        if data.get(key) is None:
+            data.pop(key, None)
+    if data.get("locked") is False:
+        data.pop("locked", None)
+    if data.get("hidden") is False:
+        data.pop("hidden", None)
+    return data
+
+
 class PatternShape(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -64,6 +76,14 @@ class PatternShape(BaseModel):
     priceHigh: float | None
     agentId: str | None = None
     show_on: list[Interval] | None = None
+    extend: ExtendMode | None = None
+    label: str | None = None
+    locked: bool = False
+    hidden: bool = False
+
+    @model_serializer(mode="wrap")
+    def _omit_wire_defaults(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return _omit_shape_wire_defaults(handler(self))
 
     @model_validator(mode="after")
     def check_geometry(self) -> "PatternShape":
@@ -102,7 +122,7 @@ class SessionShape(PatternShape):
         for key in ("guardrail", "agentId", "origin", "kept", "edited", "drawing_id", "show_on"):
             if data.get(key) is None:
                 data.pop(key, None)
-        return data
+        return _omit_shape_wire_defaults(data)
 
 
 def parse_pattern_shape(input_data: object) -> PatternShape:
