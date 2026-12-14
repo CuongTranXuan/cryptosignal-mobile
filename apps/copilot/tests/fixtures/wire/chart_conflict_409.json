@@ -3,7 +3,7 @@
   "message": "Biểu đồ đã được lưu ở nơi khác",
   "current": {
     "symbol": "BTCUSDT",
-    "interval": "4h",
+    "interval": "*",
     "revision": 2,
     "updated_at": 1790100003.0,
     "shapes": [

@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from cryptosignal_copilot.chart_state import ChartStateStore
+from cryptosignal_copilot.chart_state import ALL_INTERVALS, ChartStateStore
 from cryptosignal_copilot.config import sqlite_url_for_path
 from tests.test_chart_state import (
     INTERVAL,
@@ -39,6 +39,10 @@ from tests.test_wire_schema import WEB_ROOT, _require_web_zod
 chart_app = _chart_app_fixture  # same pytest fixture as the CRUD tests
 
 WIRE = Path(__file__).parent / "fixtures" / "wire"
+
+
+def _doc_url(sid: str) -> str:
+    return _url(sid, SYMBOL, ALL_INTERVALS)
 
 ANALYZE_BASE = {
     "symbol": SYMBOL,
@@ -67,11 +71,11 @@ def _events(text: str) -> list[tuple[str, dict]]:
 async def test_analyze_autosave_keeps_pinned_and_replaces_unpinned_ai(chart_app):
     async with _client(chart_app()) as client:
         sid = await _session(client)
-        before = (await client.put(_url(sid), json=MIXED_DOC)).json()
+        before = (await client.put(_doc_url(sid), json=MIXED_DOC)).json()
         res = await client.post("/v1/copilot/analyze", json={**ANALYZE_BASE, "session_id": sid})
         assert res.status_code == 200
         events = _events(res.text)
-        doc = (await client.get(_url(sid))).json()
+        doc = (await client.get(_doc_url(sid))).json()
 
     kinds = [k for k, _ in events]
     assert kinds[-2:] == ["meta", "done"]
@@ -101,7 +105,7 @@ async def test_analyze_autosave_creates_the_doc(chart_app):
     async with _client(chart_app()) as client:
         sid = await _session(client)
         res = await client.post("/v1/copilot/analyze", json={**ANALYZE_BASE, "session_id": sid})
-        doc = (await client.get(_url(sid))).json()
+        doc = (await client.get(_doc_url(sid))).json()
     assert _events(res.text)[-2][1]["chart_state_revision"] == 1 == doc["revision"]
     assert [s["id"] for s in doc["shapes"]] == ["ai-new-1", "ai-kept"]
     assert doc["view"] is None
@@ -131,9 +135,9 @@ async def test_analyze_without_session_saves_nothing(chart_app):
 async def test_failed_analyze_saves_nothing(chart_app):
     async with _client(chart_app(ScriptedRunner(fail=True))) as client:
         sid = await _session(client)
-        before = (await client.put(_url(sid), json=MIXED_DOC)).json()
+        before = (await client.put(_doc_url(sid), json=MIXED_DOC)).json()
         res = await client.post("/v1/copilot/analyze", json={**ANALYZE_BASE, "session_id": sid})
-        doc = (await client.get(_url(sid))).json()
+        doc = (await client.get(_doc_url(sid))).json()
     assert all("chart_state_revision" not in d for k, d in _events(res.text) if k == "meta")
     assert doc == before
 
@@ -153,12 +157,12 @@ def test_real_runner_shapes_event_has_ai_flags(llm_env, monkeypatch):
 async def _fixture_bodies(factory) -> dict[str, Any]:
     async with _client(factory()) as client:
         sid = await _session(client)
-        await client.put(_url(sid), json=MIXED_DOC)
+        await client.put(_doc_url(sid), json=MIXED_DOC)
         await client.post("/v1/copilot/analyze", json={**ANALYZE_BASE, "session_id": sid})
-        doc = (await client.get(_url(sid))).json()
+        doc = (await client.get(_doc_url(sid))).json()
         await client.put(_url(sid, SYMBOL, "30m"), json={"shapes": [shape("x", interval="30m")]})
         index = (await client.get(f"/v1/copilot/sessions/{sid}/charts")).json()
-        conflict = await client.put(_url(sid), json={"shapes": [], "revision": 1})
+        conflict = await client.put(_doc_url(sid), json={"shapes": [], "revision": 1})
     assert conflict.status_code == 409
     return {
         "chart_state.json": doc,

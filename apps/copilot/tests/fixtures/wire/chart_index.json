@@ -11,7 +11,7 @@
     },
     {
       "symbol": "BTCUSDT",
-      "interval": "4h",
+      "interval": "*",
       "updated_at": 1790100003.0,
       "revision": 2,
       "analyzed_at": 1790100002.0,

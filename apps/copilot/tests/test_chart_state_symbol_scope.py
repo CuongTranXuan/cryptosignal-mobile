@@ -12,14 +12,16 @@ from cryptosignal_copilot.chart_state import ALL_INTERVALS, ChartStateNotFoundEr
 from cryptosignal_copilot.db.models import ChartStateRow
 from cryptosignal_copilot.schema import SessionChartContext
 from cryptosignal_copilot.sessions_store import reset_sessions_store_for_tests
-from tests.test_chart_state import Clock, shape
+from tests.test_chart_state import Clock, chart_app as _chart_app_fixture, shape
+
+chart_app = _chart_app_fixture
 
 SYMBOL = "BTCUSDT"
 T0 = 1_790_000_000
 
 
 def _shape(sid: str, price: float, interval: str) -> dict[str, Any]:
-    s = shape(sid, interval=interval, symbol=SYMBOL)
+    s = shape(sid, interval=interval, symbol=SYMBOL, origin="user")
     s["points"] = [{"time": T0, "price": price}, {"time": T0 + 14400 * 10, "price": price + 10.0}]
     return s
 
@@ -123,3 +125,47 @@ def test_get_star_miss_without_rows(symbol_charts):
     charts, sid = symbol_charts
     with pytest.raises(ChartStateNotFoundError):
         charts.get_chart(sid, "ETHUSDT", ALL_INTERVALS)
+
+
+def test_save_analysis_star_merges_legacy_before_write(symbol_charts):
+    charts, sid = symbol_charts
+    new_ai = shape("ai-new", interval="1h", origin="ai")
+    new_ai = {k: v for k, v in new_ai.items() if k not in ("kept", "edited")}
+    doc = charts.save_analysis(
+        sid,
+        SYMBOL,
+        ALL_INTERVALS,
+        shapes=[new_ai],
+        markers=[],
+        analysis={"bias": "bullish", "confidence": 0.6, "no_valid_pattern": False},
+        summary_text="Phân tích.",
+        model="test-model",
+    )
+    ids = {s["id"] for s in doc["shapes"]}
+    assert ids == {"shared", "only-1h", "only-4h", "ai-new"}
+    assert doc["interval"] == ALL_INTERVALS
+    with charts._session_factory() as session:  # noqa: SLF001
+        per_tf = session.scalars(
+            select(ChartStateRow.interval).where(
+                ChartStateRow.session_id == sid,
+                ChartStateRow.symbol == SYMBOL,
+                ChartStateRow.interval != ALL_INTERVALS,
+            )
+        ).all()
+    assert sorted(per_tf) == ["1h", "4h"]
+
+
+@pytest.mark.asyncio
+async def test_put_star_accepts_shape_drawn_interval(chart_app):
+    from tests.test_chart_state import _client, _session, _url
+
+    async with _client(chart_app()) as client:
+        sid = await _session(client)
+        res = await client.put(
+            _url(sid, SYMBOL, ALL_INTERVALS),
+            json={"shapes": [shape("drawn-1h", interval="1h")]},
+        )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["interval"] == ALL_INTERVALS
+    assert body["shapes"][0]["interval"] == "1h"

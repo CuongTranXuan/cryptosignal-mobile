@@ -338,6 +338,22 @@ class ChartStateStore:
             )
         ).scalar_one_or_none()
 
+    @staticmethod
+    def _legacy_interval_rows(
+        session: Session, session_id: str, symbol: str
+    ) -> list[ChartStateRow]:
+        return list(
+            session.scalars(
+                select(ChartStateRow)
+                .where(
+                    ChartStateRow.session_id == session_id,
+                    ChartStateRow.symbol == symbol,
+                    ChartStateRow.interval != ALL_INTERVALS,
+                )
+                .order_by(ChartStateRow.updated_at.asc(), ChartStateRow.id.asc())
+            ).all()
+        )
+
     def list_charts(self, session_id: str, *, owner: str | None = None) -> list[dict[str, Any]]:
         with self._lock, self._session_factory() as session:
             self._require_session(session, session_id, owner)
@@ -358,17 +374,7 @@ class ChartStateStore:
                 return _doc(row)
             if interval != ALL_INTERVALS:
                 raise ChartStateNotFoundError()
-            rows = list(
-                session.scalars(
-                    select(ChartStateRow)
-                    .where(
-                        ChartStateRow.session_id == session_id,
-                        ChartStateRow.symbol == symbol,
-                        ChartStateRow.interval != ALL_INTERVALS,
-                    )
-                    .order_by(ChartStateRow.updated_at.asc(), ChartStateRow.id.asc())
-                ).all()
-            )
+            rows = self._legacy_interval_rows(session, session_id, symbol)
             if not rows:
                 raise ChartStateNotFoundError()
             doc_body, analyzed_at = _merge_symbol_docs(rows)
@@ -441,7 +447,15 @@ class ChartStateStore:
             with self._lock, self._session_factory() as session:
                 self._require_session(session, session_id, owner)
                 row = self._row(session, session_id, symbol, interval)
-                current = json.loads(row.doc) if row is not None else _empty_body()
+                if row is not None:
+                    current = json.loads(row.doc)
+                elif interval == ALL_INTERVALS:
+                    legacy = self._legacy_interval_rows(session, session_id, symbol)
+                    current = (
+                        _merge_symbol_docs(legacy)[0] if legacy else _empty_body()
+                    )
+                else:
+                    current = _empty_body()
                 merged_shapes, merged_markers = merge_analysis_shapes(
                     current.get("shapes") or [], current.get("markers") or [], shapes, markers
                 )

@@ -22,6 +22,7 @@ from cryptosignal_copilot.autoscan.scheduler import AutoScanScheduler, scheduler
 from cryptosignal_copilot.body_limit import BodyLimitMiddleware, max_body_bytes_from_env
 from cryptosignal_copilot.chart_autosave import AnalyzeRecorder
 from cryptosignal_copilot.chart_state import (
+    ALL_INTERVALS,
     ChartKeyError,
     ChartStateNotFoundError,
     ChartStatePut,
@@ -514,7 +515,10 @@ def create_app(
             return _invalid("duplicate_shape_id", ERR_DUPLICATE_SHAPE_ID, {"ids": dupes[:20]})
         keyed = [(s.id, s.symbol, s.interval) for s in body.shapes]
         keyed += [(m.id, m.symbol, m.interval) for m in body.markers or []]
-        stray = [item_id for item_id, s, i in keyed if s.upper() != sym or i != ivl]
+        if ivl == ALL_INTERVALS:
+            stray = [item_id for item_id, s, _i in keyed if s.upper() != sym]
+        else:
+            stray = [item_id for item_id, s, i in keyed if s.upper() != sym or i != ivl]
         if stray:
             return _invalid(
                 "chart_key_mismatch",

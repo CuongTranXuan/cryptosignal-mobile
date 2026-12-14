@@ -14,6 +14,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from cryptosignal_copilot.chart_state import (
+    ALL_INTERVALS,
     ChartKeyError,
     ChartShape,
     ChartStateStore,
@@ -60,12 +61,12 @@ class AnalyzeRecorder:
         if self._errored or self._shapes is None or not self._request.session_id:
             return None
         try:
-            symbol, interval = normalize_key(self._request.symbol, self._request.interval)
+            symbol, _candle_interval = normalize_key(self._request.symbol, self._request.interval)
             doc = await asyncio.to_thread(
                 store.save_analysis,
                 self._request.session_id,
                 symbol,
-                interval,
+                ALL_INTERVALS,
                 shapes=_valid_shapes(self._shapes),
                 markers=_valid_markers(self._markers),
                 analysis=self._analysis,
