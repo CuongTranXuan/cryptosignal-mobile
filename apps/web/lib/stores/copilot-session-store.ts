@@ -137,6 +137,7 @@ type CopilotSessionState = {
   sessions: SessionListRow[];
   activeSessionId: string | null;
   modelId: string | null;
+  connectionId: string | null;
   candleCount: number;
   customCandleCount: number | null;
   candleClampHint: string | null;
@@ -158,7 +159,7 @@ type CopilotSessionState = {
   listFetchedAt: number;
   setApi: (api: CopilotApiClient) => void;
   bootstrap: () => Promise<void>;
-  setModelId: (modelId: string) => void;
+  setModelId: (modelId: string, connectionId?: string | null) => void;
   dismissModelNotice: () => void;
   /** Move off the selected model when it is no longer in the healthy list. */
   reconcileModelWithCatalog: () => void;
@@ -211,7 +212,8 @@ function applySessionToUi(session: CopilotSessionV1): void {
 }
 
 function buildActiveSessionSnapshot(get: () => CopilotSessionState): CopilotSessionV1 | null {
-  const { activeSessionId, modelId, candleCount, reasoningEffort, chartFrom, chartTo } = get();
+  const { activeSessionId, modelId, connectionId, candleCount, reasoningEffort, chartFrom, chartTo } =
+    get();
   if (!activeSessionId) return null;
   const cached = get().sessionCache[activeSessionId];
   const shapes = useShapeStore.getState().shapes;
@@ -241,6 +243,7 @@ function buildActiveSessionSnapshot(get: () => CopilotSessionState): CopilotSess
       resolveModel(getModelsList(), modelId ?? base.model_id, getDefaultModelId()) ??
       base.model_id,
     reasoning_effort: reasoningEffort,
+    connection_id: connectionId ?? cached?.connection_id ?? base.connection_id ?? null,
     intent: cached?.intent ?? base.intent ?? null,
     chart: {
       symbol: chartStore.symbol,
@@ -267,6 +270,7 @@ export const useCopilotSessionStore = create<CopilotSessionState>((set, get) => 
   sessions: [],
   activeSessionId: null,
   modelId: null,
+  connectionId: null,
   candleCount: DEFAULT_CANDLE_COUNT,
   customCandleCount: null,
   candleClampHint: null,
@@ -428,6 +432,7 @@ export const useCopilotSessionStore = create<CopilotSessionState>((set, get) => 
       sessions: listRows,
       activeSessionId: activeId,
       modelId: resolvedModelId,
+      connectionId: activeSession!.connection_id ?? null,
       candleCount: activeSession!.chart.candle_count || DEFAULT_CANDLE_COUNT,
       chartFrom: activeSession!.chart.from,
       chartTo: activeSession!.chart.to,
@@ -499,10 +504,14 @@ export const useCopilotSessionStore = create<CopilotSessionState>((set, get) => 
     }, 400);
   },
 
-  setModelId: (modelId) => {
+  setModelId: (modelId, connectionId = null) => {
     const model = findCachedModel(modelId);
     const reasoningEffort = resetReasoningForModel(model, get().reasoningEffort);
-    set({ modelId, reasoningEffort, modelNotice: null });
+    const resolvedConnection =
+      connectionId !== undefined && connectionId !== null
+        ? connectionId
+        : (model?.connection_id ?? null);
+    set({ modelId, connectionId: resolvedConnection, reasoningEffort, modelNotice: null });
     get().persistActiveSession();
   },
 
@@ -696,6 +705,7 @@ export const useCopilotSessionStore = create<CopilotSessionState>((set, get) => 
       modelNotice: switchNotice(models, session.model_id, resolvedId),
       activeSessionId: id,
       modelId: resolvedId,
+      connectionId: session.connection_id ?? null,
       candleCount: session.chart.candle_count,
       customCandleCount: null,
       lastAnalyzeMeta: null,

@@ -31,6 +31,8 @@ import {
 } from "../../lib/copilot-strings";
 import { useAiStore } from "../../lib/stores/ai-store";
 import { useCopilotSessionStore } from "../../lib/stores/copilot-session-store";
+import { CopilotConnectionPanel } from "../copilot-connection-panel";
+import { findCachedModel } from "../../lib/copilot-models-cache";
 import { CopilotModelPicker } from "./copilot-model-picker";
 import {
   reprobeCopilotModels,
@@ -135,6 +137,7 @@ export function CopilotModelBar({ api }: { api: CopilotApiClient }) {
   const { response, report } = useCopilotModels(api);
   const modelId = useCopilotSessionStore((s) => s.modelId);
   const setModelId = useCopilotSessionStore((s) => s.setModelId);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
   const reconcile = useCopilotSessionStore((s) => s.reconcileModelWithCatalog);
   const inFlight = useAiStore((s) => s.inFlight);
   const now = useNow(30_000);
@@ -148,13 +151,30 @@ export function CopilotModelBar({ api }: { api: CopilotApiClient }) {
   const probeSupported = isProbeSupported(response);
   const probeRunning = isProbeIncomplete(response, report);
 
+  const onSelectModel = (nextModelId: string) => {
+    const model = findCachedModel(nextModelId);
+    setModelId(nextModelId, model?.connection_id ?? null);
+  };
+
   return (
     <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setConnectionsOpen(true)}
+        className="flex flex-none items-center whitespace-nowrap rounded border border-[#2b313a] px-2 py-1 text-[11px] text-[#eaecef] hover:border-[#f0b90b]"
+      >
+        Kết nối
+      </button>
       <CopilotModelPicker
         api={api}
         selectedModelId={modelId}
-        onSelect={setModelId}
+        onSelect={onSelectModel}
         disabled={inFlight}
+      />
+      <CopilotConnectionPanel
+        api={api}
+        open={connectionsOpen}
+        onClose={() => setConnectionsOpen(false)}
       />
       {probeSupported && (
         <>

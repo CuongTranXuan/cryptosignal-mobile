@@ -1,5 +1,8 @@
 import {
+  ConnectionPresetSchema,
+  ConnectionPublicSchema,
   CopilotSessionApiSchema,
+  CreateConnectionRequestSchema,
   CreateSessionRequestSchema,
   FeedbackRequestSchema,
   FeedbackResponseSchema,
@@ -8,6 +11,9 @@ import {
   SessionsListResponseSchema,
   StylesListResponseSchema,
   UpdateSessionRequestSchema,
+  type ConnectionPreset,
+  type ConnectionPublic,
+  type CreateConnectionRequest,
   type CopilotSessionApi,
   type CreateSessionRequest,
   type CopilotModelRecord,
@@ -214,6 +220,10 @@ export type CopilotApiClient = {
   createSession: (body: CreateSessionRequest) => Promise<CopilotSessionApi>;
   updateSession: (sessionId: string, body: UpdateSessionRequest) => Promise<CopilotSessionApi>;
   deleteSession: (sessionId: string) => Promise<{ ok: true }>;
+  fetchConnectionPresets: () => Promise<ConnectionPreset[]>;
+  listConnections: () => Promise<ConnectionPublic[]>;
+  createConnection: (body: CreateConnectionRequest) => Promise<ConnectionPublic>;
+  deleteConnection: (connectionId: string) => Promise<{ ok: true }>;
 };
 
 type MockSessionsState = {
@@ -263,6 +273,7 @@ function mockCreateSession(body: CreateSessionRequest): CopilotSessionApi {
     model_id: parsed.model_id,
     reasoning_effort: parsed.reasoning_effort ?? null,
     intent: parsed.intent ?? null,
+    connection_id: parsed.connection_id ?? null,
     chart: parsed.chart,
     messages: parsed.messages ?? [],
   };
@@ -284,6 +295,8 @@ function mockUpdateSession(sessionId: string, body: UpdateSessionRequest): Copil
     reasoning_effort:
       parsed.reasoning_effort !== undefined ? parsed.reasoning_effort : existing.reasoning_effort,
     intent: parsed.intent !== undefined ? parsed.intent : existing.intent,
+    connection_id:
+      parsed.connection_id !== undefined ? parsed.connection_id : existing.connection_id,
     chart: parsed.chart ?? existing.chart,
     messages: parsed.messages ?? existing.messages,
     updated_at: Math.floor(Date.now() / 1000),
@@ -458,6 +471,75 @@ export function createCopilotApi(opts: CreateCopilotApiOptions = {}): CopilotApi
     return ModelProbeReportSchema.parse(await res.json());
   };
 
+  let mockConnections: ConnectionPublic[] = [];
+
+  const mockConnectionsApi = {
+    fetchConnectionPresets: async () =>
+      ConnectionPresetSchema.array().parse([
+        { id: "openai", style: "openai", base_url: "https://api.openai.com/v1" },
+      ]),
+    listConnections: async () => [...mockConnections],
+    createConnection: async (body: CreateConnectionRequest) => {
+      const parsed = CreateConnectionRequestSchema.parse(body);
+      const row: ConnectionPublic = {
+        id: `conn_${mockConnections.length + 1}`,
+        preset: parsed.preset,
+        style: parsed.style,
+        base_url: parsed.base_url,
+        label: parsed.label,
+        enabled: true,
+        key_last4: parsed.api_key.slice(-4),
+      };
+      mockConnections = [...mockConnections, row];
+      return row;
+    },
+    deleteConnection: async (connectionId: string) => {
+      mockConnections = mockConnections.filter((c) => c.id !== connectionId);
+      return { ok: true as const };
+    },
+  };
+
+  const liveConnectionsApi = {
+    fetchConnectionPresets: async () => {
+      const json = await jsonOrThrow<unknown>(
+        await fetchImpl(`${baseUrl}/v1/copilot/connections/presets`),
+        "connection_presets_failed",
+      );
+      return ConnectionPresetSchema.array().parse(json);
+    },
+    listConnections: async () => {
+      const json = await jsonOrThrow<unknown>(
+        await fetchImpl(`${baseUrl}/v1/copilot/connections`),
+        "connections_list_failed",
+      );
+      return ConnectionPublicSchema.array().parse(json);
+    },
+    createConnection: async (body: CreateConnectionRequest) => {
+      const parsed = CreateConnectionRequestSchema.parse(body);
+      const json = await jsonOrThrow<unknown>(
+        await fetchImpl(`${baseUrl}/v1/copilot/connections`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed),
+        }),
+        "connection_create_failed",
+      );
+      return ConnectionPublicSchema.parse(json);
+    },
+    deleteConnection: async (connectionId: string) => {
+      await jsonOrThrow<{ ok: true }>(
+        await fetchImpl(
+          `${baseUrl}/v1/copilot/connections/${encodeURIComponent(connectionId)}`,
+          { method: "DELETE" },
+        ),
+        "connection_delete_failed",
+      );
+      return { ok: true as const };
+    },
+  };
+
+  const connectionsApi = opts.forceMock ? mockConnectionsApi : liveConnectionsApi;
+
   if (opts.forceMock) {
     return {
       fetchModels: async () => MOCK_MODELS_RESPONSE,
@@ -466,6 +548,7 @@ export function createCopilotApi(opts: CreateCopilotApiOptions = {}): CopilotApi
       fetchStyles: async () => MOCK_STYLES_RESPONSE,
       submitFeedback: mockFeedback,
       ...sessionsApi,
+      ...connectionsApi,
     };
   }
 
@@ -488,6 +571,7 @@ export function createCopilotApi(opts: CreateCopilotApiOptions = {}): CopilotApi
     fetchStyles: liveStyles,
     submitFeedback: liveFeedback,
     ...sessionsApi,
+    ...connectionsApi,
   };
 }
 

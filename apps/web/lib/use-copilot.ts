@@ -768,6 +768,11 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
     if (analyzeModelId) {
       body.model = analyzeModelId;
     }
+    const connectionId =
+      model?.connection_id ?? useCopilotSessionStore.getState().connectionId ?? undefined;
+    if (connectionId) {
+      body.connection_id = connectionId;
+    }
     const reasoningEffort = reasoningEffortForAnalyze(model, sessionState.reasoningEffort);
     if (reasoningEffort) {
       body.reasoning_effort = reasoningEffort;

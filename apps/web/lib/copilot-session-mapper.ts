@@ -43,6 +43,7 @@ export function apiSessionToClient(api: CopilotSessionApi): CopilotSessionV1 {
     model_id: api.model_id,
     reasoning_effort,
     intent: api.intent ?? null,
+    connection_id: api.connection_id ?? null,
     chart: api.chart,
     messages: api.messages.map((m) => ({
       ...m,
@@ -58,6 +59,7 @@ export function clientSessionToCreateBody(session: CopilotSessionV1): CreateSess
     model_id: session.model_id,
     reasoning_effort: session.reasoning_effort ?? null,
     intent: session.intent ?? null,
+    connection_id: session.connection_id ?? null,
     chart: chartForApi(session.chart),
     messages: messagesForApi(session.messages),
   };

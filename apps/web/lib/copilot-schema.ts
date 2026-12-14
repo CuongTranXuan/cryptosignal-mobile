@@ -19,6 +19,7 @@ export const CopilotModelRecordSchema = z.object({
   presets: z.array(z.number()).optional(),
   latency_ms: z.number().nullable().optional(),
   status: z.string().optional(),
+  connection_id: z.string().nullable().optional(),
 });
 
 export const MODEL_PROBE_STATUSES = [
@@ -380,6 +381,7 @@ export const CopilotSessionSchema = z.object({
   model_id: z.string(),
   reasoning_effort: z.string().nullable().optional(),
   intent: AnalyzeIntentSchema.nullable().optional(),
+  connection_id: z.string().nullable().optional(),
   chart: SessionChartSchema,
   messages: z.array(SessionMessageSchema),
 });
@@ -416,28 +418,60 @@ export const CopilotSessionApiSchema = z.object({
   model_id: z.string(),
   reasoning_effort: z.string().nullable().optional(),
   intent: AnalyzeIntentSchema.nullable().optional(),
+  connection_id: z.string().nullable().optional(),
   chart: SessionChartSchema,
   messages: z.array(SessionMessageSchema),
 });
 
 export type CopilotSessionApi = z.infer<typeof CopilotSessionApiSchema>;
 
+export const ConnectionPresetSchema = z.object({
+  id: z.string(),
+  style: z.enum(["openai", "anthropic"]),
+  base_url: z.string(),
+});
+
+export const ConnectionPublicSchema = z.object({
+  id: z.string(),
+  preset: z.string(),
+  style: z.enum(["openai", "anthropic"]),
+  base_url: z.string(),
+  label: z.string(),
+  enabled: z.boolean(),
+  key_last4: z.string(),
+});
+
+export type ConnectionPreset = z.infer<typeof ConnectionPresetSchema>;
+export type ConnectionPublic = z.infer<typeof ConnectionPublicSchema>;
+
 export const CreateSessionRequestSchema = z.object({
   title: z.string(),
   model_id: z.string(),
   reasoning_effort: z.string().nullable().optional(),
   intent: AnalyzeIntentSchema.nullable().optional(),
+  connection_id: z.string().nullable().optional(),
   chart: SessionChartSchema,
   messages: z.array(SessionMessageSchema).optional(),
 });
 
 export type CreateSessionRequest = z.infer<typeof CreateSessionRequestSchema>;
 
+export const CreateConnectionRequestSchema = z.object({
+  preset: z.string(),
+  style: z.enum(["openai", "anthropic"]),
+  base_url: z.string(),
+  api_key: z.string().min(1),
+  label: z.string(),
+});
+
+export type CreateConnectionRequest = z.infer<typeof CreateConnectionRequestSchema>;
+
 export const UpdateSessionRequestSchema = z.object({
   title: z.string().optional(),
   model_id: z.string().optional(),
   reasoning_effort: z.string().nullable().optional(),
   intent: AnalyzeIntentSchema.nullable().optional(),
+  connection_id: z.string().nullable().optional(),
   chart: SessionChartSchema.optional(),
   messages: z.array(SessionMessageSchema).optional(),
 });
