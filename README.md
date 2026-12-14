@@ -105,4 +105,4 @@ Manual acceptance (14 steps) is in:
 
 [`docs/roadmap.md`](docs/roadmap.md)
 
-Without a real `LLM_API_KEY`, chart/market smoke still works; **DoD steps 6–14** (analyze, preview/commit, Auto-Draw, fail-visible copilot, extra `get_klines` history) need a configured provider. Do not fake the LLM.
+Without a real `LLM_API_KEY`, chart/market smoke still works; **DoD steps 6–14** (analyze, preview/commit, Auto-Draw, fail-visible copilot) need a configured provider. Do not fake the LLM.
