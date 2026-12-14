@@ -58,7 +58,7 @@ describe("CopilotRecipes", () => {
     fireEvent.click(screen.getByRole("button", { name: SAMPLE_RECIPE.name }));
 
     await waitFor(() => {
-      expect(setSessionIntent).toHaveBeenCalledWith(SAMPLE_INTENT);
+      expect(setSessionIntent).toHaveBeenCalledWith(expect.objectContaining(SAMPLE_INTENT));
       expect(send).toHaveBeenCalledWith(SAMPLE_RECIPE.prompt);
     });
 
@@ -79,7 +79,7 @@ describe("CopilotRecipes", () => {
     fireEvent.click(screen.getByRole("button", { name: SAMPLE_RECIPE.name }));
 
     await waitFor(() => {
-      expect(setSessionIntent).toHaveBeenCalledWith(SAMPLE_INTENT);
+      expect(setSessionIntent).toHaveBeenCalledWith(expect.objectContaining(SAMPLE_INTENT));
       expect(send).toHaveBeenCalledWith(SAMPLE_RECIPE.prompt);
     });
   });

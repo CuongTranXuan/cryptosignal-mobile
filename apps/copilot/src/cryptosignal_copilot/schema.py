@@ -174,6 +174,7 @@ class AnalyzeIntent(BaseModel):
     style: Literal["classic", "smc", "elliott", "wyckoff"] = "classic"
     bias: Literal["bullish", "bearish", "neutral"] | None = None
     requested_pattern: str | None = None
+    pattern_ids: list[str] = Field(default_factory=list, max_length=8)
     horizon: Literal["scalp", "swing", "position"] | None = None
 
 

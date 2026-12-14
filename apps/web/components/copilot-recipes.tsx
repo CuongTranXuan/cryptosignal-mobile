@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CopilotApiClient } from "../lib/copilot-api";
-import { DEFAULT_ANALYZE_INTENT } from "../lib/copilot-chart-ai";
+import {
+  DEFAULT_ANALYZE_INTENT,
+  displaySessionIntent,
+  labelForPattern,
+} from "../lib/copilot-chart-ai";
 import type { AnalyzeIntent, RecipePublic } from "../lib/copilot-schema";
 
 type CopilotRecipesProps = {
@@ -26,8 +30,20 @@ export function CopilotRecipes({
 }: CopilotRecipesProps) {
   const [recipes, setRecipes] = useState<RecipePublic[]>([]);
   const [name, setName] = useState("");
+  const [checkedPatternIds, setCheckedPatternIds] = useState<string[]>([]);
+  const [styles, setStyles] = useState<{ id: string; patterns: { id: string }[] }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const displayIntent = useMemo(
+    () => displaySessionIntent(sessionIntent),
+    [sessionIntent],
+  );
+
+  const patternOptions = useMemo(() => {
+    const entry = styles.find((s) => s.id === displayIntent.style);
+    return entry?.patterns ?? [];
+  }, [styles, displayIntent.style]);
 
   const reload = useCallback(async () => {
     const rows = await api.listRecipes();
@@ -51,6 +67,25 @@ export function CopilotRecipes({
     };
   }, [reload]);
 
+  useEffect(() => {
+    let cancelled = false;
+    void api.fetchStyles().then(
+      (res) => {
+        if (!cancelled) setStyles(res.styles);
+      },
+      () => {
+        if (!cancelled) setStyles([]);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+
+  useEffect(() => {
+    setCheckedPatternIds([]);
+  }, [displayIntent.style]);
+
   const runRecipe = (recipe: RecipePublic) => {
     void setSessionIntent(recipe.intent).then(() => send(recipe.prompt));
   };
@@ -59,7 +94,15 @@ export function CopilotRecipes({
     const trimmedName = name.trim();
     const trimmedPrompt = prompt.trim();
     if (!trimmedName || !trimmedPrompt || busy || disabled) return;
-    const intent = sessionIntent ?? DEFAULT_ANALYZE_INTENT;
+    const base = displayIntent ?? DEFAULT_ANALYZE_INTENT;
+    const intent: AnalyzeIntent =
+      checkedPatternIds.length > 0
+        ? {
+            ...base,
+            pattern_ids: checkedPatternIds.slice(0, 8),
+            requested_pattern: undefined,
+          }
+        : { ...base, pattern_ids: [] };
     setBusy(true);
     setError(null);
     void (async () => {
@@ -100,6 +143,32 @@ export function CopilotRecipes({
           Lưu
         </button>
       </div>
+      {patternOptions.length > 0 && (
+        <div className="flex flex-wrap gap-x-2 gap-y-1">
+          {patternOptions.map((p) => {
+            const checked = checkedPatternIds.includes(p.id);
+            return (
+              <label
+                key={p.id}
+                className="flex cursor-pointer items-center gap-1 text-[10px] text-[#848e9c]"
+              >
+                <input
+                  type="checkbox"
+                  disabled={disabled || busy}
+                  checked={checked}
+                  onChange={() => {
+                    setCheckedPatternIds((prev) =>
+                      checked ? prev.filter((id) => id !== p.id) : [...prev, p.id].slice(0, 8),
+                    );
+                  }}
+                  className="accent-[#f0b90b]"
+                />
+                {labelForPattern(p.id)}
+              </label>
+            );
+          })}
+        </div>
+      )}
       {error && (
         <p className="text-[10px] text-[#f6465d]" role="alert">
           {error}

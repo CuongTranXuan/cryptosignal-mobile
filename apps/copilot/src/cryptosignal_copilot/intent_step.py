@@ -45,6 +45,10 @@ def style_prompt_slice(style: str) -> str:
 
 def _filter_candidates(catalog: CandidateCatalog, intent: AnalyzeIntent) -> list:
     allowed_patterns = patterns_for_style(intent.style)
+    if intent.pattern_ids:
+        wanted = frozenset(intent.pattern_ids) & allowed_patterns
+        pool = [c for c in catalog.candidates if c.pattern_id in wanted]
+        return sorted(pool, key=lambda c: c.score, reverse=True)
     pool = [c for c in catalog.candidates if c.pattern_id in allowed_patterns]
     requested = intent.requested_pattern
     if requested:
@@ -79,11 +83,25 @@ def rules_first_step(
     clear_winner = top.score >= RULE_SCORE_THRESHOLD and (
         second is None or top.score - second.score >= AMBIGUITY_GAP
     )
-    requested = intent.requested_pattern
-    if requested:
+    if intent.pattern_ids:
+        matched = [c for c in pool if c.score >= 0.6][:6]
+        if matched and not conflict:
+            intents = [CandidateDrawingIntent(candidate_id=c.id) for c in matched]
+            shapes, _ = resolve_drawing_intents(intents, catalog)
+            last_close = float(request.closedCandles[-1].close) if request.closedCandles else None
+            shapes = enrich_resolved_shapes(shapes, catalog, last_close=last_close)
+            return IntentStepResult(
+                use_llm=False,
+                prompt_slice=slice_text,
+                rule_shapes=shapes,
+                rule_intents=intents,
+                intent_source="rules",
+            )
+    elif intent.requested_pattern:
+        requested = intent.requested_pattern
         matched = [c for c in pool if c.pattern_id == requested and c.score >= 0.6]
         if matched and not conflict:
-            intents: list[DrawingIntent] = [CandidateDrawingIntent(candidate_id=matched[0].id)]
+            intents = [CandidateDrawingIntent(candidate_id=matched[0].id)]
             shapes, _ = resolve_drawing_intents(intents, catalog)
             last_close = float(request.closedCandles[-1].close) if request.closedCandles else None
             shapes = enrich_resolved_shapes(shapes, catalog, last_close=last_close)

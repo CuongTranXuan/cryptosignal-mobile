@@ -241,7 +241,11 @@ export function serializeAnalyzeIntent(intent: AnalyzeIntent): Record<string, un
   const style = intent.style ?? "classic";
   const out: Record<string, unknown> = { style };
   if (intent.bias) out.bias = intent.bias;
-  if (intent.requested_pattern) out.requested_pattern = intent.requested_pattern;
+  if (intent.pattern_ids && intent.pattern_ids.length > 0) {
+    out.pattern_ids = intent.pattern_ids;
+  } else if (intent.requested_pattern) {
+    out.requested_pattern = intent.requested_pattern;
+  }
   if (intent.horizon) out.horizon = intent.horizon;
   return out;
 }
@@ -304,6 +308,14 @@ export function sanitizeIntentForStyle(
   patternIdsForStyle: string[],
 ): AnalyzeIntent {
   const next = { ...intent };
+  if (next.pattern_ids && next.pattern_ids.length > 0) {
+    next.pattern_ids = next.pattern_ids.filter((id) => patternIdsForStyle.includes(id));
+    if (next.pattern_ids.length > 0) {
+      delete next.requested_pattern;
+      return next;
+    }
+    delete next.pattern_ids;
+  }
   if (
     next.requested_pattern &&
     !patternIdsForStyle.includes(next.requested_pattern)

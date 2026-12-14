@@ -122,6 +122,7 @@ export const AnalyzeIntentSchema = z.object({
   style: ChartStyleIdSchema.default("classic"),
   bias: optionalBias,
   requested_pattern: optionalPatternId,
+  pattern_ids: z.array(z.string()).max(8).optional().default([]),
   horizon: optionalHorizon,
 });
 

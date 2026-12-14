@@ -25,6 +25,15 @@ def assert_valid_intent(intent: AnalyzeIntent) -> AnalyzeIntent:
             "Mẫu hình không được hỗ trợ cho kiểu này",
             intent.requested_pattern,
         )
+    if intent.pattern_ids:
+        for pattern_id in intent.pattern_ids:
+            if not validate_pattern_for_style(intent.style, pattern_id):
+                raise AnalyzePrepError(
+                    "invalid_intent_pattern",
+                    422,
+                    "Mẫu hình không được hỗ trợ cho kiểu này",
+                    pattern_id,
+                )
     return intent
 
 
