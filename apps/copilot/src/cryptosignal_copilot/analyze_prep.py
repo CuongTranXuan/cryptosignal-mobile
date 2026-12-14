@@ -151,7 +151,19 @@ async def prepare_analyze(
         try:
             candles = await fetch_klines(request.symbol, request.interval, limit=limit)
         except Exception as exc:
-            raise _upstream_unreachable(type(exc).__name__) from exc
+            raise AnalyzePrepError(
+                "candles_unavailable",
+                503,
+                "Không lấy được nến từ Binance",
+                type(exc).__name__,
+            ) from exc
+        if not candles:
+            raise AnalyzePrepError(
+                "candles_unavailable",
+                503,
+                "Không lấy được nến từ Binance",
+                "empty",
+            )
         request = request.model_copy(update={"closedCandles": candles})
 
     fallback_default = model_health.default_model if model_health else None
