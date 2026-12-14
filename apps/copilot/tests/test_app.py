@@ -8,7 +8,11 @@ from cryptosignal_copilot.schema import PatternShape, filter_preview_shapes
 
 
 class FakeRunner:
+    def __init__(self) -> None:
+        self.requests: list = []
+
     async def run(self, plan: AnalyzePlan):
+        self.requests.append(plan.request)
         request = plan.request
         yield "text", {"delta": "hello "}
         yield "text", {"delta": "world"}

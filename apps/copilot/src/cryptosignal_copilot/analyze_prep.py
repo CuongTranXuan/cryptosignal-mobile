@@ -11,6 +11,7 @@ from pydantic_ai.settings import ModelSettings
 
 from cryptosignal_copilot.candidates import build_candidate_catalog
 from cryptosignal_copilot.candle_budget import (
+    BINANCE_CANDLE_LIMIT,
     clamp_candle_count,
     max_candles_for_context,
     previous_preset,
@@ -142,6 +143,16 @@ async def prepare_analyze(
 ) -> AnalyzePlan:
     intent = validate_analyze_intent(request.intent)
     request = request.model_copy(update={"intent": intent}, deep=True)
+
+    if not request.closedCandles:
+        default_candles = load_default_candle_count()
+        limit = request.candle_count if request.candle_count is not None else default_candles
+        limit = min(limit, BINANCE_CANDLE_LIMIT)
+        try:
+            candles = await fetch_klines(request.symbol, request.interval, limit=limit)
+        except Exception as exc:
+            raise _upstream_unreachable(type(exc).__name__) from exc
+        request = request.model_copy(update={"closedCandles": candles})
 
     fallback_default = model_health.default_model if model_health else None
     model_id = (request.model or fallback_default or cfg.model).strip()
