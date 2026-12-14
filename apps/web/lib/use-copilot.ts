@@ -102,11 +102,16 @@ export type CopilotClientDeps = {
 
 export type CopilotClient = {
   analyze: (prompt: string) => Promise<void>;
+  stop: () => void;
   onClosedKline: () => void;
   pollHealth: () => Promise<void>;
   watchShapesReset: () => void;
   dispose: () => void;
 };
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === "AbortError";
+}
 
 async function readHttpErrorBody(res: Response): Promise<ApiErrorBody> {
   try {
@@ -312,6 +317,7 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
   let streamAnalysisRaw: Record<string, unknown> | null = null;
   /** N25: every new shape was dropped by the closed-candle filter; previous shapes kept. */
   let streamKeptPreviousShapes = false;
+  let analyzeAbortController: AbortController | null = null;
 
   const chartPairNow = (): string => {
     const chart = useChartStore.getState();
@@ -764,11 +770,16 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
       body.session_id = sessionState.activeSessionId;
     }
 
+    analyzeAbortController?.abort();
+    analyzeAbortController = new AbortController();
+    const analyzeSignal = analyzeAbortController.signal;
+
     try {
       const res = await fetchImpl(`${baseUrl}/v1/copilot/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify(body),
+        signal: analyzeSignal,
       });
 
       if (!res.ok) {
@@ -778,10 +789,13 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
       }
 
       await consumeSse(res);
-    } catch {
-      useAiStore.getState().fail(COPILOT_ERROR);
-      useCopilotSessionStore.getState().persistActiveSession();
+    } catch (err) {
+      if (!isAbortError(err)) {
+        useAiStore.getState().fail(COPILOT_ERROR);
+        useCopilotSessionStore.getState().persistActiveSession();
+      }
     } finally {
+      analyzeAbortController = null;
       endAnalyzeRun();
       analyzing = false;
       if (useAiStore.getState().inFlight) {
@@ -793,6 +807,14 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
 
   return {
     analyze,
+    stop: () => {
+      queuedPrompt = null;
+      analyzeAbortController?.abort();
+      analyzing = false;
+      if (useAiStore.getState().inFlight) {
+        useAiStore.getState().finish();
+      }
+    },
     onClosedKline: () => {
       if (useAiStore.getState().mode !== "auto") return;
       if (analyzing || useAiStore.getState().inFlight) {

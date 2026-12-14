@@ -246,6 +246,15 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
         />
         <CopilotAnalysisSummary analysis={lastAnalysisEvent} />
         <CopilotAnalyzeProgress inFlight={inFlight} />
+        {inFlight && client && (
+          <button
+            type="button"
+            onClick={() => client.stop()}
+            className="w-full rounded border border-[#f6465d]/50 px-2 py-1 text-xs text-[#f6465d] hover:border-[#f6465d]"
+          >
+            Dừng
+          </button>
+        )}
         {messages.length === 0 && (
               <p className="text-xs text-[#474d57]">{COPILOT_EMPTY_STATE}</p>
             )}

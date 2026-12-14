@@ -570,6 +570,47 @@ describe("use-copilot / createCopilotClient", () => {
     expect(useAiStore.getState().inFlight).toBe(false);
   });
 
+  it("stop aborts in-flight analyze and allows another send", async () => {
+    let seenSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn(async (_url, init) => {
+      seenSignal = init?.signal ?? undefined;
+      await new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        if (!signal) return;
+        if (signal.aborted) {
+          reject(new DOMException("Aborted", "AbortError"));
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+      return streamResponse([]);
+    });
+
+    const client = createCopilotClient({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      getClosedTimes: () => new Set([c0.time, c1.time, c2.time]),
+    });
+
+    const first = client.analyze("hang");
+    await vi.waitFor(() => expect(useAiStore.getState().inFlight).toBe(true));
+
+    client.stop();
+    await first;
+
+    expect(seenSignal?.aborted).toBe(true);
+    expect(useAiStore.getState().inFlight).toBe(false);
+    expect(useAiStore.getState().lastError).toBeNull();
+
+    fetchMock.mockImplementation(async () =>
+      streamResponse([sseChunk("text", { delta: "ok" }), sseChunk("done", {})]),
+    );
+    await client.analyze("second");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(useAiStore.getState().inFlight).toBe(false);
+  });
+
   it("Auto-Draw coalesce queues while inFlight and runs one follow-up on finish", async () => {
     let resolveFirst!: (value: Response) => void;
     const firstPromise = new Promise<Response>((r) => {
