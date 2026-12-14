@@ -46,6 +46,11 @@ type ShapeState = {
    * user's version wins). Returns the shapes actually added.
    */
   replaceAgentShapes: (incoming: PatternShape[]) => PatternShape[];
+  /**
+   * New analyze run (preview path): drop the previous run's unpinned shapes, keep pinned
+   * (any status), add `incoming` as preview (deduped; pinned ids win). Returns shapes added.
+   */
+  replaceAgentPreviewShapes: (incoming: PatternShape[]) => PatternShape[];
   /** Paint a saved chart state (no user-edit notification). */
   setChartShapes: (shapes: PatternShape[]) => void;
   keep: (id: string) => void;
@@ -78,6 +83,7 @@ export const useShapeStore = create<ShapeState>((set, get) => ({
         s.status === "preview" ? { ...s, status: "committed" as const } : s,
       ),
     });
+    notifyUserEdit();
   },
 
   replaceAgentShapes: (incoming) => {
@@ -96,8 +102,27 @@ export const useShapeStore = create<ShapeState>((set, get) => ({
     return added;
   },
 
+  replaceAgentPreviewShapes: (incoming) => {
+    const { shapes, selectedId } = get();
+    const kept = shapes.filter((s) => isPinnedShape(s));
+    const keptIds = new Set(kept.map((s) => s.id));
+    const added = uniqueShapesById(incoming)
+      .filter((s) => !keptIds.has(s.id))
+      .map((s) => ({ ...s, status: "preview" as const }));
+    const next = [...kept, ...added];
+    const nextIds = new Set(next.map((s) => s.id));
+    set({
+      shapes: next,
+      selectedId: selectedId && nextIds.has(selectedId) ? selectedId : null,
+    });
+    return added;
+  },
+
   setChartShapes: (shapes) => {
-    const next = uniqueShapesById(shapes).map((s) => ({ ...s, status: "committed" as const }));
+    const next = uniqueShapesById(shapes).map((s) => ({
+      ...s,
+      status: s.status === "preview" ? ("preview" as const) : ("committed" as const),
+    }));
     const selectedId = get().selectedId;
     set({
       shapes: next,

@@ -167,7 +167,7 @@ function localSnapshot(): Snapshot {
   return {
     shapes: useShapeStore
       .getState()
-      .committed()
+      .shapes.filter((s) => s.status === "committed" || s.status === "preview")
       .map((s) => ({ ...s, origin: shapeOrigin(s) })),
     markers: useMarkerStore.getState().markers,
     view: getView(),

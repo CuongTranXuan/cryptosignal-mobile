@@ -144,6 +144,8 @@ type CopilotSessionState = {
   lastDetectedRegime: DrawingRegime | null;
   streamingIntentCheck: IntentCheck | null;
   lastAnalysisEvent: AnalysisSseEvent | null;
+  /** First-seen SSE step ids for the current or last analyze run (UI only). */
+  analyzeSteps: string[];
   chartFrom: number;
   chartTo: number;
   reasoningEffort: string | null;
@@ -168,6 +170,7 @@ type CopilotSessionState = {
   getRequestedCandleCount: (closedAvailable?: number) => number;
   setLastAnalyzeMeta: (meta: AnalyzeMetaEvent | null) => void;
   clearAnalyzeStreamState: () => void;
+  recordAnalyzeStep: (event: string) => void;
   setLastDetectedRegime: (regime: DrawingRegime | null) => void;
   setStreamingIntentCheck: (check: IntentCheck | null) => void;
   setLastAnalysisEvent: (analysis: AnalysisSseEvent | null) => void;
@@ -271,6 +274,7 @@ export const useCopilotSessionStore = create<CopilotSessionState>((set, get) => 
   lastDetectedRegime: null,
   streamingIntentCheck: null,
   lastAnalysisEvent: null,
+  analyzeSteps: [],
   chartFrom: 0,
   chartTo: 0,
   reasoningEffort: null,
@@ -565,7 +569,27 @@ export const useCopilotSessionStore = create<CopilotSessionState>((set, get) => 
       lastDetectedRegime: null,
       streamingIntentCheck: null,
       lastAnalysisEvent: null,
+      analyzeSteps: [],
     });
+  },
+
+  recordAnalyzeStep: (event) => {
+    const known = new Set([
+      "meta",
+      "regime",
+      "analysis",
+      "text",
+      "shapes",
+      "markers",
+      "extendRange",
+      "skipped",
+      "error",
+      "done",
+    ]);
+    if (!known.has(event)) return;
+    const prev = get().analyzeSteps;
+    if (prev.includes(event)) return;
+    set({ analyzeSteps: [...prev, event] });
   },
 
   setLastDetectedRegime: (regime) => {

@@ -102,11 +102,16 @@ export type CopilotClientDeps = {
 
 export type CopilotClient = {
   analyze: (prompt: string) => Promise<void>;
+  stop: () => void;
   onClosedKline: () => void;
   pollHealth: () => Promise<void>;
   watchShapesReset: () => void;
   dispose: () => void;
 };
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === "AbortError";
+}
 
 async function readHttpErrorBody(res: Response): Promise<ApiErrorBody> {
   try {
@@ -312,6 +317,7 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
   let streamAnalysisRaw: Record<string, unknown> | null = null;
   /** N25: every new shape was dropped by the closed-candle filter; previous shapes kept. */
   let streamKeptPreviousShapes = false;
+  let analyzeAbortController: AbortController | null = null;
 
   const chartPairNow = (): string => {
     const chart = useChartStore.getState();
@@ -439,6 +445,8 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
 
     if (!isSseEvent(event)) return "ok";
 
+    useCopilotSessionStore.getState().recordAnalyzeStep(event);
+
     switch (event) {
       case "meta": {
         // Final meta (right before done): server-side chart save result.
@@ -534,7 +542,9 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
           chart.interval,
         );
         droppedIds.push(...outOfWindow);
-        const hadPrevious = useShapeStore.getState().committed().length > 0;
+        const hadPrevious = useShapeStore.getState().shapes.some(
+          (s) => s.status === "committed" || s.status === "preview",
+        );
         // The run sent shapes but none survived (schema or closed-candle filter): wiping the
         // chart would leave the user with nothing — keep the previous overlays (N25).
         const nothingDrawable = list.length > 0 && valid.length === 0 && hadPrevious;
@@ -546,7 +556,7 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
           );
         } else {
           // Pinned shapes (user/kept/edited) win over a new AI shape with the same id.
-          added = useShapeStore.getState().replaceAgentShapes(valid);
+          added = useShapeStore.getState().replaceAgentPreviewShapes(valid);
         }
         useMarkerStore.getState().pruneOrphans(shapeIdsOnChart());
         if (added.length > 0) {
@@ -747,7 +757,10 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
       from: window.from,
       to: window.to,
       closedCandles: window.candles,
-      existingShapes: useShapeStore.getState().committed().map(shapeForAnalyzeRequest),
+      existingShapes: useShapeStore
+        .getState()
+        .shapes.filter((s) => s.status === "committed" || s.status === "preview")
+        .map(shapeForAnalyzeRequest),
       existingMarkers: useMarkerStore.getState().markers,
       prompt: annotatedPrompt,
       candle_count: candleCount,
@@ -763,11 +776,16 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
       body.session_id = sessionState.activeSessionId;
     }
 
+    analyzeAbortController?.abort();
+    analyzeAbortController = new AbortController();
+    const analyzeSignal = analyzeAbortController.signal;
+
     try {
       const res = await fetchImpl(`${baseUrl}/v1/copilot/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify(body),
+        signal: analyzeSignal,
       });
 
       if (!res.ok) {
@@ -777,10 +795,13 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
       }
 
       await consumeSse(res);
-    } catch {
-      useAiStore.getState().fail(COPILOT_ERROR);
-      useCopilotSessionStore.getState().persistActiveSession();
+    } catch (err) {
+      if (!isAbortError(err)) {
+        useAiStore.getState().fail(COPILOT_ERROR);
+        useCopilotSessionStore.getState().persistActiveSession();
+      }
     } finally {
+      analyzeAbortController = null;
       endAnalyzeRun();
       analyzing = false;
       if (useAiStore.getState().inFlight) {
@@ -792,6 +813,14 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
 
   return {
     analyze,
+    stop: () => {
+      queuedPrompt = null;
+      analyzeAbortController?.abort();
+      analyzing = false;
+      if (useAiStore.getState().inFlight) {
+        useAiStore.getState().finish();
+      }
+    },
     onClosedKline: () => {
       if (useAiStore.getState().mode !== "auto") return;
       if (analyzing || useAiStore.getState().inFlight) {

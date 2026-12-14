@@ -98,7 +98,7 @@ describe("N24: repeated analyze runs replace AI overlays", () => {
     await runAnalyze(SIX);
     expect(shapeIds()).toEqual(SIX);
     expect(hasDuplicates(shapeIds())).toBe(false);
-    expect(useShapeStore.getState().committed()).toHaveLength(6);
+    expect(useShapeStore.getState().previews()).toHaveLength(6);
     expect(markerIds()).toHaveLength(6);
     expect(hasDuplicates(markerIds())).toBe(false);
   });

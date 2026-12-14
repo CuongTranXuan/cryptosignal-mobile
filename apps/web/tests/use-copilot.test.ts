@@ -20,6 +20,7 @@ import { LEGACY_SESSIONS_STORAGE_KEY } from "../lib/copilot-session-migration";
 import { resetCopilotApiMockSessionsForTests } from "../lib/copilot-api";
 import { useCopilotSessionStore } from "../lib/stores/copilot-session-store";
 import { createCopilotClient } from "../lib/use-copilot";
+import { copilotStepLabels } from "../components/copilot-step-list";
 
 const c0: Candle = {
   time: 1709996400,
@@ -351,8 +352,8 @@ describe("use-copilot / createCopilotClient", () => {
         content: expect.stringMatching(/Found a triangle[\s\S]*Đã vẽ 1 hình trên biểu đồ/),
       }),
     ]);
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["tri-1"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["tri-1"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
     expect(body.existingMarkers).toEqual([]);
     expect(useMarkerStore.getState().markers).toEqual([]);
   });
@@ -401,10 +402,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("signals");
 
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id).sort()).toEqual(
-      ["keep", "tri-1"].sort(),
-    );
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["tri-1"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["keep"]);
     expect(useMarkerStore.getState().markers.map((m) => m.id)).toEqual(["anchor-drw_test"]);
     const agentMsg = useAiStore.getState().messages.find((m) => m.role === "agent");
     expect(agentMsg?.content).toContain("Đã vẽ 1 hình trên biểu đồ");
@@ -572,6 +571,47 @@ describe("use-copilot / createCopilotClient", () => {
     expect(useAiStore.getState().inFlight).toBe(false);
   });
 
+  it("stop aborts in-flight analyze and allows another send", async () => {
+    let seenSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn(async (_url, init) => {
+      seenSignal = init?.signal ?? undefined;
+      await new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        if (!signal) return;
+        if (signal.aborted) {
+          reject(new DOMException("Aborted", "AbortError"));
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+      return streamResponse([]);
+    });
+
+    const client = createCopilotClient({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      getClosedTimes: () => new Set([c0.time, c1.time, c2.time]),
+    });
+
+    const first = client.analyze("hang");
+    await vi.waitFor(() => expect(useAiStore.getState().inFlight).toBe(true));
+
+    client.stop();
+    await first;
+
+    expect(seenSignal?.aborted).toBe(true);
+    expect(useAiStore.getState().inFlight).toBe(false);
+    expect(useAiStore.getState().lastError).toBeNull();
+
+    fetchMock.mockImplementation(async () =>
+      streamResponse([sseChunk("text", { delta: "ok" }), sseChunk("done", {})]),
+    );
+    await client.analyze("second");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(useAiStore.getState().inFlight).toBe(false);
+  });
+
   it("Auto-Draw coalesce queues while inFlight and runs one follow-up on finish", async () => {
     let resolveFirst!: (value: Response) => void;
     const firstPromise = new Promise<Response>((r) => {
@@ -616,8 +656,8 @@ describe("use-copilot / createCopilotClient", () => {
       JSON.parse(String(c[1].body)),
     );
     expect(bodies[1]?.prompt).toContain(AUTO_DRAW_PROMPT);
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toContain("auto-2");
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toContain("auto-2");
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
   });
 
   it("superseded done finishes without failure and does not clear previews", async () => {
@@ -695,7 +735,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("project trend");
 
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["forward-ray"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["forward-ray"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
   });
 
   it("drops shapes with points outside closed candle times", async () => {
@@ -722,8 +763,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("filter times");
 
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
     expect(useAiStore.getState().lastError).toBeNull();
     const agentMsg = useAiStore.getState().messages.find((m) => m.role === "agent");
     expect(agentMsg?.content).toContain("Đã vẽ 1 hình trên biểu đồ");
@@ -786,8 +827,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("parse");
 
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
     expect(useAiStore.getState().lastError).toBeNull();
     expect(
       useAiStore.getState().messages.find((m) => m.role === "agent")?.content,
@@ -956,5 +997,29 @@ describe("use-copilot / createCopilotClient", () => {
     expect(fallbackMatches?.length ?? 0).toBe(1);
     expect(useCopilotSessionStore.getState().lastAnalyzeMeta?.validator_fallback).toBe(true);
     expect(useCopilotSessionStore.getState().lastAnalyzeMeta?.intent_budget_fallback).toBe(true);
+  });
+
+  it("lists analyze steps once per SSE event name in first-seen order", async () => {
+    const fetchMock = vi.fn(async () =>
+      streamResponse([
+        sseChunk("regime", {
+          ltf: { regime: "trend_down" },
+          htf: {},
+        }),
+        sseChunk("text", { delta: "one" }),
+        sseChunk("text", { delta: "two" }),
+        sseChunk("done", {}),
+      ]),
+    );
+
+    const client = createCopilotClient({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      getClosedTimes: () => new Set([c0.time, c1.time, c2.time]),
+    });
+
+    await client.analyze("steps");
+
+    const labels = copilotStepLabels(useCopilotSessionStore.getState().analyzeSteps);
+    expect(labels).toEqual(["Chế độ", "Tóm tắt", "Xong"]);
   });
 });
