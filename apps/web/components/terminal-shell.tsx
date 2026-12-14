@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import type { ChartCoordinateApi } from "../lib/chart-api";
 import { useAiStore } from "../lib/stores/ai-store";
@@ -111,13 +111,22 @@ export function TerminalShell() {
 
   const defaultCopilotPct = Math.min(45, Math.max(18, (panelWidth / 1200) * 100));
 
+  const [stackedLayout, setStackedLayout] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 800px)");
+    const sync = () => setStackedLayout(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   return (
     <div className="flex h-screen w-screen flex-col bg-[#0b0e14] text-[#eaecef]">
       <TopBar api={copilotApi} />
       <CopilotModelBanner api={copilotApi} />
       <Group
-        orientation="horizontal"
-        className="min-h-0 flex-1"
+        orientation={stackedLayout ? "vertical" : "horizontal"}
+        className="terminal-shell min-h-0 flex-1"
         onLayoutChanged={(layout) => {
           const copilotKey = Object.keys(layout).find((k) => k.includes("copilot")) ?? Object.keys(layout)[1];
           if (!copilotKey) return;
@@ -127,14 +136,25 @@ export function TerminalShell() {
           }
         }}
       >
-        <Panel id="chart" minSize="40%" defaultSize={`${100 - defaultCopilotPct}%`} className="min-w-0">
+        <Panel
+          id="chart"
+          minSize="40%"
+          defaultSize={`${100 - defaultCopilotPct}%`}
+          className="terminal-shell-chart min-w-0"
+        >
           <div className="flex h-full min-h-0 flex-col">
             <ChartHistoryBar />
             <ChartCanvas coordApiRef={coordApiRef} />
             <PatternsTable />
           </div>
         </Panel>
-        <Separator className="w-1 bg-[#2b313a] hover:bg-[#f0b90b]" />
+        <Separator
+          className={
+            stackedLayout
+              ? "h-1 w-full bg-[#2b313a] hover:bg-[#f0b90b]"
+              : "w-1 bg-[#2b313a] hover:bg-[#f0b90b]"
+          }
+        />
         <Panel
           id="copilot"
           minSize="18%"
@@ -142,7 +162,7 @@ export function TerminalShell() {
           onResize={(size) => {
             setPanelWidth(Math.round(size.inPixels));
           }}
-          className="min-w-0"
+          className="terminal-shell-copilot min-w-0"
         >
           <CopilotPanel client={client} api={copilotApi} />
         </Panel>

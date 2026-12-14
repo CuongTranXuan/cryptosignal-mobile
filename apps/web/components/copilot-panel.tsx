@@ -97,6 +97,7 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
   const noHealthyModel = modelsResponse != null && modelsResponse.models.length === 0;
 
   const [prompt, setPrompt] = useState("");
+  const [controlsExpanded, setControlsExpanded] = useState(true);
   const sendDisabled = isSendDisabled(connection, inFlight) || !client || noHealthyModel;
   const drawDisabled = isDrawDisabled(previews.length);
 
@@ -136,11 +137,20 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
 
   return (
     <aside className="flex h-full min-h-0 flex-col bg-[#181a20]">
-      <div className="flex h-10 flex-none items-center justify-between border-b border-[#2b313a] px-3">
+      <div className="flex h-10 flex-none items-center justify-between gap-2 border-b border-[#2b313a] px-3">
         <span className="text-sm font-semibold text-white">{COPILOT_TITLE}</span>
-        <span className="font-[family-name:var(--font-plex-mono)] text-[11px] text-[#848e9c]">
-          {health?.ok ? headerModelLabel : COPILOT_OFFLINE}
-        </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setControlsExpanded((v) => !v)}
+            className="shrink-0 rounded border border-[#2b313a] px-2 py-0.5 text-[11px] text-[#848e9c] hover:border-[#f0b90b] hover:text-[#f0b90b]"
+          >
+            {controlsExpanded ? "Thu gọn" : "Mở rộng"}
+          </button>
+          <span className="truncate font-[family-name:var(--font-plex-mono)] text-[11px] text-[#848e9c]">
+            {health?.ok ? headerModelLabel : COPILOT_OFFLINE}
+          </span>
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1">
@@ -162,17 +172,21 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
               onChange={setReasoningEffort}
               disabled={inFlight}
             />
-            <CopilotCandleControl
-              value={candleCount}
-              customValue={customCandleCount}
-              selectedModel={selectedModel}
-              lastMeta={lastAnalyzeMeta}
-              clampHint={candleClampHint}
-              onPreset={setCandleCountPreset}
-              onCustom={setCustomCandleCount}
-              disabled={inFlight}
-            />
-            <CopilotIntentControls api={api} sessionId={activeSessionId} disabled={inFlight} />
+            {controlsExpanded && (
+              <>
+                <CopilotCandleControl
+                  value={candleCount}
+                  customValue={customCandleCount}
+                  selectedModel={selectedModel}
+                  lastMeta={lastAnalyzeMeta}
+                  clampHint={candleClampHint}
+                  onPreset={setCandleCountPreset}
+                  onCustom={setCustomCandleCount}
+                  disabled={inFlight}
+                />
+                <CopilotIntentControls api={api} sessionId={activeSessionId} disabled={inFlight} />
+              </>
+            )}
           </div>
 
           <div className="flex flex-none gap-1 border-b border-[#2b313a] p-2">
@@ -196,39 +210,41 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
             </button>
           </div>
 
-          <div className="flex flex-none flex-wrap gap-1 border-b border-[#2b313a] p-2">
-            <button
-              type="button"
-              disabled={sendDisabled}
-              onClick={() => sendWithIntent(TRIANGLES_PROMPT, TRIANGLES_QUICK_INTENT)}
-              className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#eaecef] hover:border-[#f0b90b] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {COPILOT_ACTION_FIND_TRIANGLES}
-            </button>
-            <button
-              type="button"
-              disabled={sendDisabled}
-              onClick={() => sendWithIntent(HEAD_SHOULDERS_PROMPT, HEAD_SHOULDERS_QUICK_INTENT)}
-              className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#eaecef] hover:border-[#f0b90b] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {COPILOT_ACTION_HEAD_SHOULDERS}
-            </button>
-            <button
-              type="button"
-              disabled={drawDisabled}
-              onClick={() => commitPreview()}
-              className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#0ecb81] hover:border-[#0ecb81] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {COPILOT_ACTION_DRAW_ON_CHART}
-            </button>
-            <button
-              type="button"
-              onClick={onEditCoords}
-              className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#f0b90b] hover:border-[#f0b90b]"
-            >
-              {COPILOT_ACTION_EDIT_COORDS}
-            </button>
-          </div>
+          {controlsExpanded && (
+            <div className="flex flex-none flex-wrap gap-1 border-b border-[#2b313a] p-2">
+              <button
+                type="button"
+                disabled={sendDisabled}
+                onClick={() => sendWithIntent(TRIANGLES_PROMPT, TRIANGLES_QUICK_INTENT)}
+                className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#eaecef] hover:border-[#f0b90b] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {COPILOT_ACTION_FIND_TRIANGLES}
+              </button>
+              <button
+                type="button"
+                disabled={sendDisabled}
+                onClick={() => sendWithIntent(HEAD_SHOULDERS_PROMPT, HEAD_SHOULDERS_QUICK_INTENT)}
+                className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#eaecef] hover:border-[#f0b90b] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {COPILOT_ACTION_HEAD_SHOULDERS}
+              </button>
+              <button
+                type="button"
+                disabled={drawDisabled}
+                onClick={() => commitPreview()}
+                className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#0ecb81] hover:border-[#0ecb81] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {COPILOT_ACTION_DRAW_ON_CHART}
+              </button>
+              <button
+                type="button"
+                onClick={onEditCoords}
+                className="rounded border border-[#2b313a] px-2 py-1 text-xs text-[#f0b90b] hover:border-[#f0b90b]"
+              >
+                {COPILOT_ACTION_EDIT_COORDS}
+              </button>
+            </div>
+          )}
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-sm">
         {sessionsError && (

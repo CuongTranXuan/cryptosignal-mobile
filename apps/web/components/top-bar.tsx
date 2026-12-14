@@ -61,7 +61,7 @@ export function TopBar({ api }: { api: CopilotApiClient }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value.toUpperCase())}
             onBlur={() => setDraft(symbol)}
-            aria-label="Symbol"
+            aria-label="Cặp"
             className="w-28 rounded border border-[#2b313a] bg-[#1e2329] px-2 py-1 text-sm font-bold text-white outline-none focus:border-[#f0b90b]"
           />
           {pct != null && (

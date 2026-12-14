@@ -22,13 +22,13 @@ export function isDrawDisabled(previewCount: number): boolean {
 export function feedBadgeLabel(connection: ConnectionStatus): string {
   switch (connection) {
     case "live":
-      return "Live";
+      return "Trực tiếp";
     case "reconnecting":
-      return "Reconnecting";
+      return "Đang kết nối lại";
     case "history-error":
-      return "History unavailable";
+      return "Chưa có lịch sử";
     case "pair-unavailable":
-      return "Pair not available";
+      return "Không có cặp";
     default: {
       const _exhaustive: never = connection;
       return _exhaustive;

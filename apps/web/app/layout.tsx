@@ -15,13 +15,13 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI-CHART.PRO — Research Terminal",
+  title: "AI-CHART.PRO",
   description: "Biểu đồ Binance trực tiếp với lớp phủ mẫu hình AI",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`}>
+    <html lang="vi" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body
         className="h-screen w-screen overflow-hidden antialiased"
         style={{

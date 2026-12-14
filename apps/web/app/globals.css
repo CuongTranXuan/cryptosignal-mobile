@@ -38,3 +38,19 @@ input,
 textarea {
   font-family: inherit;
 }
+
+@media (max-width: 800px) {
+  .terminal-shell {
+    flex-direction: column;
+  }
+
+  .terminal-shell-chart,
+  .terminal-shell-copilot {
+    min-height: 40vh;
+    width: 100%;
+  }
+
+  .terminal-shell [data-separator] {
+    display: none;
+  }
+}

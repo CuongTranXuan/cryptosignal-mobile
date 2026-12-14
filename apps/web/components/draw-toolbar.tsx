@@ -4,7 +4,7 @@ import { useDrawToolStore, type DrawTool } from "../lib/stores/draw-tool-store";
 import { useShapeStore } from "../lib/stores/shape-store";
 
 const TOOLS: { id: DrawTool; label: string; title: string }[] = [
-  { id: "none", label: "Select", title: "Select / pan (no draw)" },
+  { id: "none", label: "Chọn", title: "Select / pan (no draw)" },
   { id: "trendline", label: "Trend", title: "Trendline — click 2 points" },
   { id: "polyline", label: "Poly", title: "Polyline — click points, Finish when >= 3" },
   { id: "zone", label: "Zone", title: "Zone — click 2 corners" },
@@ -26,11 +26,11 @@ export function DrawToolbar({
   return (
     <div
       role="toolbar"
-      aria-label="Draw tools"
+      aria-label="Công cụ vẽ"
       className="pointer-events-auto absolute right-3 top-3 z-30 flex items-center gap-1.5 rounded-md border-2 border-[#f0b90b] bg-[#0b0e14] px-2 py-1.5 text-xs shadow-[0_0_0_1px_rgba(240,185,11,0.35),0_8px_24px_rgba(0,0,0,0.55)]"
     >
       <span className="mr-1 rounded bg-[#f0b90b] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0b0e14]">
-        Draw
+        Vẽ
       </span>
       {TOOLS.map((t) => (
         <button
@@ -53,7 +53,7 @@ export function DrawToolbar({
           onClick={() => onFinishPolyline?.()}
           className="rounded bg-[#0ecb81] px-2.5 py-1 font-semibold text-[#0b0e14]"
         >
-          Finish
+          Xong
         </button>
       )}
       {draftPoints.length > 0 && (
@@ -63,14 +63,14 @@ export function DrawToolbar({
             onClick={() => undoDraftPoint()}
             className="rounded bg-[#1e2329] px-2 py-1 font-medium text-[#eaecef] hover:bg-[#2b313a]"
           >
-            Undo
+            Hoàn tác
           </button>
           <button
             type="button"
             onClick={() => clearDraft()}
             className="rounded bg-[#1e2329] px-2 py-1 font-medium text-[#eaecef] hover:bg-[#2b313a]"
           >
-            Cancel
+            Hủy
           </button>
         </>
       )}

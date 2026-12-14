@@ -29,9 +29,9 @@ describe("terminal-controls", () => {
   });
 
   it("maps feed connection to human badge copy", () => {
-    expect(feedBadgeLabel("live")).toBe("Live");
-    expect(feedBadgeLabel("reconnecting")).toBe("Reconnecting");
-    expect(feedBadgeLabel("history-error")).toBe("History unavailable");
-    expect(feedBadgeLabel("pair-unavailable")).toBe("Pair not available");
+    expect(feedBadgeLabel("live")).toBe("Trực tiếp");
+    expect(feedBadgeLabel("reconnecting")).toBe("Đang kết nối lại");
+    expect(feedBadgeLabel("history-error")).toBe("Chưa có lịch sử");
+    expect(feedBadgeLabel("pair-unavailable")).toBe("Không có cặp");
   });
 });
