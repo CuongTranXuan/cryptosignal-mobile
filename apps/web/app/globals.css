@@ -49,8 +49,4 @@ textarea {
     min-height: 40vh;
     width: 100%;
   }
-
-  .terminal-shell [data-separator] {
-    display: none;
-  }
 }
