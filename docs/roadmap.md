@@ -10,8 +10,29 @@ A local MCP harness stays a small optional adapter for external coding agents. I
 
 * **Prerequisites:** None for this document. The web app and copilot already run. Harness work later adds the Python package `mcp`.
 * **Breaking changes:** None in this change.
-* **Primary commands:** None. This change is `docs/roadmap.md` only.
+* **Primary commands:** Implement `docs/plans/README.md` in order. One plan at a time.
 * **First build:** Scope model probe to the device that owns the key, add the BYOK panel, save recipes, store drawings per symbol.
+
+### Implementation plans
+
+The build contract is `docs/plans/`. The table further down is the product order. An agent that starts at this file and invents a task is in the wrong document.
+
+| Order | Plan | Produces |
+|---|---|---|
+| 1 | `docs/plans/2026-12-14-01-cleanup.md` | Dead code gone. Behavior unchanged. |
+| 2 | `docs/plans/2026-12-14-02-probe-auth.md` | Forced probe requires a verified device or the admin token. |
+| 3 | `docs/plans/2026-12-14-03-byok.md` | Settings panel. Keys stay on the server. |
+| 4 | `docs/plans/2026-12-14-04-recipes.md` | Named save-and-rerun of the current analysis. |
+| 5 | `docs/plans/2026-12-14-05-symbol-drawings.md` | Drawings follow the symbol across timeframes. |
+| 6 | `docs/plans/2026-12-14-06-preview-stop-steps.md` | Preview gate, stop, step list. |
+| 7 | `docs/plans/2026-12-14-07-drawing-tools.md` | Horizontal, ray, text, measure, magnet, lock, hide. |
+| 8 | `docs/plans/2026-12-14-08-compare.md` | Second pane. No second chart store. |
+| 9 | `docs/plans/2026-12-14-09-server-candles.md` | Empty `closedCandles` fetches on the server. |
+| 10 | `docs/plans/2026-12-14-10-layout-lang.md` | Narrow layout and `lang=vi`. |
+| 11 | `docs/plans/2026-12-14-11-feedback-summary.md` | Keep/reject counts on the export. |
+| 12 | `docs/plans/2026-12-14-12-harness.md` | Stdio MCP. In-app agent stays tool-free. |
+
+Do not start autoscan, a fib drawing tool, Gann, pitchforks, Elliott pens, or a hosted MCP. They are named in the plans index as out of scope.
 
 ### Current state
 
