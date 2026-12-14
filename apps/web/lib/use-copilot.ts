@@ -546,7 +546,8 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
           );
         } else {
           // Pinned shapes (user/kept/edited) win over a new AI shape with the same id.
-          added = useShapeStore.getState().replaceAgentShapes(valid);
+          useShapeStore.getState().setPreview(valid);
+          added = useShapeStore.getState().previews();
         }
         useMarkerStore.getState().pruneOrphans(shapeIdsOnChart());
         if (added.length > 0) {

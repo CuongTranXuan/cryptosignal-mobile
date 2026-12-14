@@ -351,8 +351,8 @@ describe("use-copilot / createCopilotClient", () => {
         content: expect.stringMatching(/Found a triangle[\s\S]*Đã vẽ 1 hình trên biểu đồ/),
       }),
     ]);
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["tri-1"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["tri-1"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
     expect(body.existingMarkers).toEqual([]);
     expect(useMarkerStore.getState().markers).toEqual([]);
   });
@@ -401,10 +401,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("signals");
 
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id).sort()).toEqual(
-      ["keep", "tri-1"].sort(),
-    );
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["tri-1"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["keep"]);
     expect(useMarkerStore.getState().markers.map((m) => m.id)).toEqual(["anchor-drw_test"]);
     const agentMsg = useAiStore.getState().messages.find((m) => m.role === "agent");
     expect(agentMsg?.content).toContain("Đã vẽ 1 hình trên biểu đồ");
@@ -616,8 +614,8 @@ describe("use-copilot / createCopilotClient", () => {
       JSON.parse(String(c[1].body)),
     );
     expect(bodies[1]?.prompt).toContain(AUTO_DRAW_PROMPT);
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toContain("auto-2");
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toContain("auto-2");
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
   });
 
   it("superseded done finishes without failure and does not clear previews", async () => {
@@ -695,7 +693,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("project trend");
 
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["forward-ray"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["forward-ray"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
   });
 
   it("drops shapes with points outside closed candle times", async () => {
@@ -722,8 +721,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("filter times");
 
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
     expect(useAiStore.getState().lastError).toBeNull();
     const agentMsg = useAiStore.getState().messages.find((m) => m.role === "agent");
     expect(agentMsg?.content).toContain("Đã vẽ 1 hình trên biểu đồ");
@@ -786,8 +785,8 @@ describe("use-copilot / createCopilotClient", () => {
 
     await client.analyze("parse");
 
-    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual([]);
-    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().previews().map((s) => s.id)).toEqual(["ok"]);
+    expect(useShapeStore.getState().committed().map((s) => s.id)).toEqual([]);
     expect(useAiStore.getState().lastError).toBeNull();
     expect(
       useAiStore.getState().messages.find((m) => m.role === "agent")?.content,
