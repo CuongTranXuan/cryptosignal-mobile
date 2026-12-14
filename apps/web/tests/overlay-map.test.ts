@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PatternShape } from "../lib/pattern-shape";
-import { mapShapeToPixels, mapZoneToRect, pixelsToPoint } from "../lib/overlay-map";
+import {
+  extendedTrendlineEndpoints,
+  mapShapeToPixels,
+  mapZoneToRect,
+  pixelsToPoint,
+} from "../lib/overlay-map";
 
 const shape: PatternShape = {
   id: "poly-1",
@@ -111,6 +116,33 @@ describe("overlay-map", () => {
       width: 80,
       height: 20,
     });
+  });
+
+  it("extendedTrendlineEndpoints leaves none as the two stored points", () => {
+    expect(extendedTrendlineEndpoints({ x: 10, y: 20 }, { x: 50, y: 40 }, 200, "none")).toEqual({
+      x1: 10,
+      y1: 20,
+      x2: 50,
+      y2: 40,
+    });
+    expect(
+      extendedTrendlineEndpoints({ x: 10, y: 20 }, { x: 50, y: 40 }, 200, null),
+    ).toEqual({ x1: 10, y1: 20, x2: 50, y2: 40 });
+  });
+
+  it("extendedTrendlineEndpoints ray extends toward the onward horizontal edge", () => {
+    expect(
+      extendedTrendlineEndpoints({ x: 20, y: 10 }, { x: 40, y: 30 }, 100, "right"),
+    ).toEqual({ x1: 20, y1: 10, x2: 100, y2: 90 });
+    expect(
+      extendedTrendlineEndpoints({ x: 60, y: 50 }, { x: 40, y: 30 }, 100, "right"),
+    ).toEqual({ x1: 60, y1: 50, x2: 0, y2: -10 });
+  });
+
+  it("extendedTrendlineEndpoints both spans the full pane width", () => {
+    expect(
+      extendedTrendlineEndpoints({ x: 20, y: 10 }, { x: 40, y: 30 }, 100, "both"),
+    ).toEqual({ x1: 0, y1: -10, x2: 100, y2: 90 });
   });
 
   it("mapZoneToRect maps priceLow/priceHigh and time bounds", () => {

@@ -36,7 +36,8 @@ export function extendedTrendlineEndpoints(
   if (mode === "both") {
     return { x1: 0, y1: yAt(0), x2: paneWidth, y2: yAt(paneWidth) };
   }
-  return { x1: p0.x, y1: p0.y, x2: paneWidth, y2: yAt(paneWidth) };
+  const targetX = dx > 0 ? paneWidth : 0;
+  return { x1: p0.x, y1: p0.y, x2: targetX, y2: yAt(targetX) };
 }
 
 export function mapShapeToPixels(
