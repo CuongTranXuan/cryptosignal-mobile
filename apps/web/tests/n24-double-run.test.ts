@@ -145,7 +145,6 @@ describe("N24: repeated analyze runs replace AI overlays", () => {
 
   it("second run sends existingShapes without server-only guardrail", async () => {
     await runAnalyze(["drw_a"]);
-    useShapeStore.getState().commitPreview();
     useShapeStore.setState({
       shapes: useShapeStore.getState().shapes.map((s) => ({
         ...s,

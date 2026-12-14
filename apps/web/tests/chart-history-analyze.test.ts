@@ -208,8 +208,6 @@ describe("analyze with chart history", () => {
     expect(ids()).toEqual(["drw_a", "drw_b"]);
     expect(puts).toHaveLength(0);
     expect(useChartHistoryStore.getState().docs[currentChartKey()!]?.revision).toBe(1);
-    useShapeStore.getState().commitPreview();
-    await chartSavesSettled();
     // existingShapes are sent without the chart-history flags (backend model forbids them).
     const existing = (await analyze([shape("drw_c")])).existingShapes as Record<string, unknown>[];
     expect(existing.map((s) => s.id)).toEqual(["drw_a", "drw_b"]);

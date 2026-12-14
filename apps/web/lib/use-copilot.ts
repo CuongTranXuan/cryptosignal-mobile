@@ -556,8 +556,7 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
           );
         } else {
           // Pinned shapes (user/kept/edited) win over a new AI shape with the same id.
-          useShapeStore.getState().setPreview(valid);
-          added = useShapeStore.getState().previews();
+          added = useShapeStore.getState().replaceAgentPreviewShapes(valid);
         }
         useMarkerStore.getState().pruneOrphans(shapeIdsOnChart());
         if (added.length > 0) {
@@ -758,7 +757,10 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
       from: window.from,
       to: window.to,
       closedCandles: window.candles,
-      existingShapes: useShapeStore.getState().committed().map(shapeForAnalyzeRequest),
+      existingShapes: useShapeStore
+        .getState()
+        .shapes.filter((s) => s.status === "committed" || s.status === "preview")
+        .map(shapeForAnalyzeRequest),
       existingMarkers: useMarkerStore.getState().markers,
       prompt: annotatedPrompt,
       candle_count: candleCount,
