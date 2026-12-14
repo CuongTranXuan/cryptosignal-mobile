@@ -466,6 +466,23 @@ export const CreateConnectionRequestSchema = z.object({
 
 export type CreateConnectionRequest = z.infer<typeof CreateConnectionRequestSchema>;
 
+export const RecipePublicSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  intent: AnalyzeIntentSchema,
+  prompt: z.string(),
+});
+
+export type RecipePublic = z.infer<typeof RecipePublicSchema>;
+
+export const CreateRecipeRequestSchema = z.object({
+  name: z.string().min(1).max(80),
+  prompt: z.string().min(1).max(2000),
+  intent: AnalyzeIntentSchema,
+});
+
+export type CreateRecipeRequest = z.infer<typeof CreateRecipeRequestSchema>;
+
 export const UpdateSessionRequestSchema = z.object({
   title: z.string().optional(),
   model_id: z.string().optional(),

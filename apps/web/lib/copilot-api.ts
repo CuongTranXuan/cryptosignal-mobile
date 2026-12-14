@@ -3,6 +3,7 @@ import {
   ConnectionPublicSchema,
   CopilotSessionApiSchema,
   CreateConnectionRequestSchema,
+  CreateRecipeRequestSchema,
   CreateSessionRequestSchema,
   FeedbackRequestSchema,
   FeedbackResponseSchema,
@@ -14,8 +15,11 @@ import {
   type ConnectionPreset,
   type ConnectionPublic,
   type CreateConnectionRequest,
+  type CreateRecipeRequest,
   type CopilotSessionApi,
   type CreateSessionRequest,
+  RecipePublicSchema,
+  type RecipePublic,
   type CopilotModelRecord,
   type FeedbackRequest,
   type ModelProbeReport,
@@ -224,6 +228,9 @@ export type CopilotApiClient = {
   listConnections: () => Promise<ConnectionPublic[]>;
   createConnection: (body: CreateConnectionRequest) => Promise<ConnectionPublic>;
   deleteConnection: (connectionId: string) => Promise<{ ok: true }>;
+  listRecipes: () => Promise<RecipePublic[]>;
+  createRecipe: (body: CreateRecipeRequest) => Promise<RecipePublic>;
+  deleteRecipe: (recipeId: string) => Promise<{ ok: true }>;
 };
 
 type MockSessionsState = {
@@ -538,7 +545,60 @@ export function createCopilotApi(opts: CreateCopilotApiOptions = {}): CopilotApi
     },
   };
 
+  let mockRecipes: RecipePublic[] = [];
+
+  const mockRecipesApi = {
+    listRecipes: async () => [...mockRecipes],
+    createRecipe: async (body: CreateRecipeRequest) => {
+      const parsed = CreateRecipeRequestSchema.parse(body);
+      const row: RecipePublic = {
+        id: `recipe_${mockRecipes.length + 1}`,
+        name: parsed.name,
+        intent: parsed.intent,
+        prompt: parsed.prompt,
+      };
+      mockRecipes = [...mockRecipes, row];
+      return row;
+    },
+    deleteRecipe: async (recipeId: string) => {
+      mockRecipes = mockRecipes.filter((r) => r.id !== recipeId);
+      return { ok: true as const };
+    },
+  };
+
+  const liveRecipesApi = {
+    listRecipes: async () => {
+      const json = await jsonOrThrow<unknown>(
+        await fetchImpl(`${baseUrl}/v1/copilot/recipes`),
+        "recipes_list_failed",
+      );
+      return RecipePublicSchema.array().parse(json);
+    },
+    createRecipe: async (body: CreateRecipeRequest) => {
+      const parsed = CreateRecipeRequestSchema.parse(body);
+      const json = await jsonOrThrow<unknown>(
+        await fetchImpl(`${baseUrl}/v1/copilot/recipes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed),
+        }),
+        "recipe_create_failed",
+      );
+      return RecipePublicSchema.parse(json);
+    },
+    deleteRecipe: async (recipeId: string) => {
+      await jsonOrThrow<{ ok: true }>(
+        await fetchImpl(`${baseUrl}/v1/copilot/recipes/${encodeURIComponent(recipeId)}`, {
+          method: "DELETE",
+        }),
+        "recipe_delete_failed",
+      );
+      return { ok: true as const };
+    },
+  };
+
   const connectionsApi = opts.forceMock ? mockConnectionsApi : liveConnectionsApi;
+  const recipesApi = opts.forceMock ? mockRecipesApi : liveRecipesApi;
 
   if (opts.forceMock) {
     return {
@@ -549,6 +609,7 @@ export function createCopilotApi(opts: CreateCopilotApiOptions = {}): CopilotApi
       submitFeedback: mockFeedback,
       ...sessionsApi,
       ...connectionsApi,
+      ...recipesApi,
     };
   }
 
@@ -572,6 +633,7 @@ export function createCopilotApi(opts: CreateCopilotApiOptions = {}): CopilotApi
     submitFeedback: liveFeedback,
     ...sessionsApi,
     ...connectionsApi,
+    ...recipesApi,
   };
 }
 

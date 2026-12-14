@@ -41,6 +41,7 @@ import { CopilotRegimeEarlyBadge } from "./copilot/copilot-regime-early-badge";
 import { CopilotIntentControls } from "./copilot/copilot-intent-controls";
 import { CopilotSessionSidebar } from "./copilot/copilot-session-sidebar";
 import { useCopilotModels } from "./copilot/use-copilot-models";
+import { CopilotRecipes } from "./copilot-recipes";
 import { CopilotStepList } from "./copilot-step-list";
 
 type CopilotPanelProps = {
@@ -82,6 +83,7 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
   const setSessionIntent = useCopilotSessionStore((s) => s.setSessionIntent);
 
   const connection = useChartStore((s) => s.connection);
+  const symbol = useChartStore((s) => s.symbol);
   const shapes = useShapeStore((s) => s.shapes);
   const commitPreview = useShapeStore((s) => s.commitPreview);
   const select = useShapeStore((s) => s.select);
@@ -195,6 +197,16 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
               {COPILOT_TAB_AUTO_DRAW}
             </button>
           </div>
+
+          <CopilotRecipes
+            api={api}
+            symbol={symbol}
+            sessionIntent={sessionIntent}
+            prompt={prompt}
+            setSessionIntent={setSessionIntent}
+            send={send}
+            disabled={inFlight}
+          />
 
           <div className="flex flex-none flex-wrap gap-1 border-b border-[#2b313a] p-2">
             <button
