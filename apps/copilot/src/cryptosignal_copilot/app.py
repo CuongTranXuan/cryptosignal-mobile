@@ -262,12 +262,10 @@ def create_app(
             except KeyError:
                 continue
             try:
-                snapshot = await catalog.get_snapshot(conn_cfg)
+                row_catalog = ModelsCatalog(fetch_models=catalog._fetch_models)
+                snapshot = await row_catalog.get_snapshot(conn_cfg)
             except Exception:
-                stale = catalog.stale_snapshot()
-                if stale is None:
-                    continue
-                snapshot = stale
+                continue
             if default_model is None and snapshot.default_model:
                 default_model = snapshot.default_model
             models = list(snapshot.models)

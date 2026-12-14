@@ -161,7 +161,7 @@ class ConnectionStore:
             timeout_s = float(os.environ.get("LLM_TIMEOUT_S", "60"))
             return LlmConfig(
                 style=row.style,
-                base_url=row.base_url.rstrip("/"),
+                base_url=row.base_url,
                 api_key=row.api_key,
                 model="",
                 timeout_s=timeout_s,
