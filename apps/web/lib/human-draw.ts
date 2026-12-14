@@ -1,5 +1,5 @@
 import type { Interval, PatternShape } from "./pattern-shape";
-import type { DrawTool } from "./stores/draw-tool-store";
+import type { ShapeDrawTool } from "./stores/draw-tool-store";
 
 type Point = PatternShape["points"][number];
 
@@ -8,12 +8,32 @@ export function newHumanShapeId(kind: PatternShape["kind"]): string {
 }
 
 export function buildHumanShape(args: {
-  tool: Exclude<DrawTool, "none">;
+  tool: ShapeDrawTool;
   points: Point[];
+  label?: string;
   symbol: string;
   interval: Interval;
 }): PatternShape | null {
-  const { tool, points, symbol, interval } = args;
+  const { tool, points, label, symbol, interval } = args;
+  if (tool === "text") {
+    if (points.length !== 1) return null;
+    const trimmed = label?.trim();
+    if (!trimmed) return null;
+    return {
+      id: newHumanShapeId("text"),
+      symbol,
+      interval,
+      kind: "text",
+      name: "Text note",
+      status: "committed",
+      source: "human",
+      confidence: 1,
+      points,
+      priceLow: null,
+      priceHigh: null,
+      label: trimmed,
+    };
+  }
   if (tool === "trendline" || tool === "hline" || tool === "ray") {
     if (points.length !== 2) return null;
     let outPoints = points;
@@ -81,7 +101,8 @@ export function buildHumanShape(args: {
   };
 }
 
-export function shouldAutoCommit(tool: DrawTool, pointCount: number): boolean {
+export function shouldAutoCommit(tool: ShapeDrawTool | "measure", pointCount: number): boolean {
+  if (tool === "text") return pointCount >= 1;
   if (tool === "trendline" || tool === "hline" || tool === "ray" || tool === "zone") {
     return pointCount >= 2;
   }

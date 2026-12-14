@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 INTERVALS = ("1m", "15m", "30m", "1h", "4h", "1d")
 Interval = Literal["1m", "15m", "30m", "1h", "4h", "1d"]
-Kind = Literal["trendline", "polyline", "zone"]
+Kind = Literal["trendline", "polyline", "zone", "text"]
 ExtendMode = Literal["none", "right", "both"]
 Status = Literal["preview", "committed"]
 # Trading-order keys. PatternShape forbids `side` as an order field.
@@ -98,6 +98,11 @@ class PatternShape(BaseModel):
                 or not (self.priceLow < self.priceHigh)
             ):
                 raise ValueError("zone needs priceLow < priceHigh")
+        if self.kind == "text":
+            if len(self.points) != 1:
+                raise ValueError("text needs 1 point")
+            if not (isinstance(self.label, str) and self.label.strip()):
+                raise ValueError("text needs non-empty label")
         return self
 
 

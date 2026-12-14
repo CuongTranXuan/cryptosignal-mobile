@@ -21,7 +21,7 @@ import {
 } from "../lib/overlay-map";
 import { shapeVisibleOnInterval, type PatternShape } from "../lib/pattern-shape";
 import { useChartStore } from "../lib/stores/chart-store";
-import { useDrawToolStore } from "../lib/stores/draw-tool-store";
+import { useDrawToolStore, type ShapeDrawTool } from "../lib/stores/draw-tool-store";
 import { getCopilotFeedbackClient } from "../lib/copilot-feedback-host";
 import { shapeFeedbackSnapshot } from "../lib/copilot-shape-snapshot";
 import { useShapeStore } from "../lib/stores/shape-store";
@@ -77,6 +77,15 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [magnetOn, setMagnetOn] = useState(false);
+  const [textLabel, setTextLabel] = useState("");
+  const [measureDrag, setMeasureDrag] = useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    price1: number;
+    price2: number;
+  } | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const [, bump] = useState(0);
 
@@ -95,13 +104,13 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
   void overlayTick;
 
   const finishWithPoints = useCallback(
-    (points: PatternShape["points"], activeTool: typeof tool) => {
-      if (activeTool === "none") return;
-      const shape = buildHumanShape({ tool: activeTool, points, symbol, interval });
+    (points: PatternShape["points"], activeTool: ShapeDrawTool, label?: string) => {
+      const shape = buildHumanShape({ tool: activeTool, points, label, symbol, interval });
       if (!shape) return;
       addCommitted(shape);
       clearDraft();
       setTool("none");
+      if (activeTool === "text") setTextLabel("");
     },
     [addCommitted, clearDraft, interval, setTool, symbol],
   );
@@ -167,7 +176,26 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
       if (!coord) return;
       const target = e.currentTarget;
       const rect = target.getBoundingClientRect();
-      const raw = pixelsToPoint(e.clientX - rect.left, e.clientY - rect.top, coord);
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (tool === "measure") {
+        const rawMeasure = pixelsToPoint(x, y, coord);
+        if (rawMeasure == null) return;
+        e.stopPropagation();
+        e.preventDefault();
+        target.setPointerCapture(e.pointerId);
+        setMeasureDrag({
+          x1: x,
+          y1: y,
+          x2: x,
+          y2: y,
+          price1: rawMeasure.price,
+          price2: rawMeasure.price,
+        });
+        return;
+      }
+      if (tool === "text" && !textLabel.trim()) return;
+      const raw = pixelsToPoint(x, y, coord);
       if (raw == null) return;
       // Snap time to nearest closed candle so shapes always land on the series.
       const candles = useChartStore.getState().candles;
@@ -192,19 +220,51 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
       e.stopPropagation();
       e.preventDefault();
 
+      if (tool === "text") {
+        finishWithPoints([point], "text", textLabel);
+        return;
+      }
+      const shapeTool = tool as ShapeDrawTool;
       const nextPoints = [...useDrawToolStore.getState().draftPoints, point];
       addDraftPoint(point);
-      if (shouldAutoCommit(tool, nextPoints.length)) {
-        finishWithPoints(nextPoints, tool);
+      if (shouldAutoCommit(shapeTool, nextPoints.length)) {
+        finishWithPoints(nextPoints, shapeTool);
       }
     },
-    [addDraftPoint, coordApiRef, finishWithPoints, magnetOn, tool],
+    [addDraftPoint, coordApiRef, finishWithPoints, magnetOn, textLabel, tool],
+  );
+
+  const onMeasurePointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      if (tool !== "measure" || !measureDrag) return;
+      const coord = coordApiRef.current;
+      if (!coord || !svgRef.current) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const price = coord.coordinateToPrice(y);
+      if (price == null) return;
+      setMeasureDrag((m) => (m ? { ...m, x2: x, y2: y, price2: price } : null));
+    },
+    [coordApiRef, measureDrag, tool],
+  );
+
+  const onMeasurePointerUp = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      if (tool !== "measure") return;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      setMeasureDrag(null);
+    },
+    [tool],
   );
 
   const onInterval = shapes.filter((s) => shapeVisibleOnInterval(s, interval));
   const committed = onInterval.filter((s) => s.status === "committed");
   const previews = onInterval.filter((s) => s.status === "preview");
   const drawing = tool !== "none";
+  const measuring = tool === "measure";
 
   const draftPixels =
     api && draftPoints.length > 0
@@ -250,6 +310,9 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
           className="absolute inset-0 z-20 cursor-crosshair"
           style={{ pointerEvents: "auto", touchAction: "none" }}
           onPointerDown={onDrawPointerDown}
+          onPointerMove={measuring ? onMeasurePointerMove : undefined}
+          onPointerUp={measuring ? onMeasurePointerUp : undefined}
+          onPointerLeave={measuring ? onMeasurePointerUp : undefined}
         />
       )}
 
@@ -267,8 +330,33 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
           if (shape.kind === "zone") {
             return renderZone(shape, api, size.w, selectedId, dragRef, !drawing);
           }
+          if (shape.kind === "text") {
+            return renderText(shape, api, selectedId, dragRef, select, !drawing);
+          }
           return renderPath(shape, api, size.w, selectedId, dragRef, select, !drawing);
         })}
+        {measureDrag && (
+          <g className="pointer-events-none">
+            <line
+              x1={measureDrag.x1}
+              y1={measureDrag.y1}
+              x2={measureDrag.x2}
+              y2={measureDrag.y2}
+              stroke={HUMAN_STROKE}
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+            />
+            <text
+              x={(measureDrag.x1 + measureDrag.x2) / 2}
+              y={(measureDrag.y1 + measureDrag.y2) / 2 - 6}
+              fill={HUMAN_STROKE}
+              fontSize={11}
+              textAnchor="middle"
+            >
+              Δ {formatPriceDelta(measureDrag.price2 - measureDrag.price1)}
+            </text>
+          </g>
+        )}
         {draftPixels.length >= 2 && (
           <path
             d={draftPixels.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ")}
@@ -295,8 +383,61 @@ export function ShapeOverlay({ coordApiRef, overlayTick }: ShapeOverlayProps) {
         onFinishPolyline={onFinishPolyline}
         magnetOn={magnetOn}
         onMagnetChange={setMagnetOn}
+        textLabel={textLabel}
+        onTextLabelChange={setTextLabel}
       />
     </div>
+  );
+}
+
+function formatPriceDelta(delta: number): string {
+  const sign = delta >= 0 ? "+" : "";
+  return `${sign}${delta.toFixed(2)}`;
+}
+
+function renderText(
+  shape: PatternShape,
+  api: ChartCoordinateApi,
+  selectedId: string | null,
+  dragRef: MutableRefObject<DragState | null>,
+  select: (id: string | null) => void,
+  interactive: boolean,
+) {
+  const point = shape.points[0];
+  if (!point || !shape.label) return null;
+  const x = api.timeToCoordinate(point.time);
+  const y = api.priceToCoordinate(point.price);
+  if (x == null || y == null) return null;
+  const stroke = shapeStroke(shape);
+  const selected = selectedId === shape.id;
+
+  return (
+    <g key={shape.id}>
+      <text
+        x={x + 6}
+        y={y - 6}
+        fill={stroke}
+        fontSize={12}
+        fontWeight={selected ? 700 : 500}
+        className={interactive ? "pointer-events-auto" : "pointer-events-none"}
+        style={{ cursor: interactive ? "pointer" : "default" }}
+        onPointerDown={(e) => {
+          if (!interactive || shape.locked) return;
+          e.stopPropagation();
+          select(shape.id);
+          e.currentTarget.setPointerCapture(e.pointerId);
+          dragRef.current = {
+            kind: "point",
+            shapeId: shape.id,
+            index: 0,
+            points: shape.points.slice(),
+            before: shapeFeedbackSnapshot(shape),
+          };
+        }}
+      >
+        {shape.label}
+      </text>
+    </g>
   );
 }
 

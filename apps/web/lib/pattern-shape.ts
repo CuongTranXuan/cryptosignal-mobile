@@ -17,7 +17,7 @@ export const PatternShapeSchema = z
     agentId: z.string().min(1).optional(),
     symbol: z.string().min(1),
     interval: z.enum(INTERVALS),
-    kind: z.enum(["trendline", "polyline", "zone"]),
+    kind: z.enum(["trendline", "polyline", "zone", "text"]),
     name: z.string().min(1),
     status: z.enum(["preview", "committed"]),
     source: z.enum(["agent", "human"]),
@@ -48,6 +48,14 @@ export const PatternShapeSchema = z
     if (value.kind === "zone") {
       if (value.priceLow == null || value.priceHigh == null || !(value.priceLow < value.priceHigh)) {
         ctx.addIssue({ code: "custom", message: "zone needs priceLow < priceHigh" });
+      }
+    }
+    if (value.kind === "text") {
+      if (value.points.length !== 1) {
+        ctx.addIssue({ code: "custom", message: "text needs 1 point" });
+      }
+      if (!value.label?.trim()) {
+        ctx.addIssue({ code: "custom", message: "text needs non-empty label" });
       }
     }
   });

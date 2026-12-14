@@ -10,15 +10,25 @@ const TOOLS: { id: DrawTool; label: string; title: string }[] = [
   { id: "ray", label: "Ray", title: "Ray — click 2 points, extends right" },
   { id: "polyline", label: "Poly", title: "Polyline — click points, Finish when >= 3" },
   { id: "zone", label: "Zone", title: "Zone — click 2 corners" },
+  { id: "text", label: "Chữ", title: "Text — enter label, then click the chart" },
+  { id: "measure", label: "Đo", title: "Measure — drag to see price delta (not saved)" },
 ];
 
 type DrawToolbarProps = {
   onFinishPolyline?: () => void;
   magnetOn: boolean;
   onMagnetChange: (on: boolean) => void;
+  textLabel: string;
+  onTextLabelChange: (value: string) => void;
 };
 
-export function DrawToolbar({ onFinishPolyline, magnetOn, onMagnetChange }: DrawToolbarProps) {
+export function DrawToolbar({
+  onFinishPolyline,
+  magnetOn,
+  onMagnetChange,
+  textLabel,
+  onTextLabelChange,
+}: DrawToolbarProps) {
   const tool = useDrawToolStore((s) => s.tool);
   const draftPoints = useDrawToolStore((s) => s.draftPoints);
   const setTool = useDrawToolStore((s) => s.setTool);
@@ -35,7 +45,7 @@ export function DrawToolbar({ onFinishPolyline, magnetOn, onMagnetChange }: Draw
     <div
       role="toolbar"
       aria-label="Draw tools"
-      className="pointer-events-auto absolute right-3 top-3 z-30 flex flex-wrap items-center gap-1.5 rounded-md border-2 border-[#f0b90b] bg-[#0b0e14] px-2 py-1.5 text-xs shadow-[0_0_0_1px_rgba(240,185,11,0.35),0_8px_24px_rgba(0,0,0,0.55)]"
+      className="pointer-events-auto absolute right-3 top-3 z-30 flex max-w-[min(100vw-1.5rem,42rem)] flex-wrap items-center gap-1.5 rounded-md border-2 border-[#f0b90b] bg-[#0b0e14] px-2 py-1.5 text-xs shadow-[0_0_0_1px_rgba(240,185,11,0.35),0_8px_24px_rgba(0,0,0,0.55)]"
     >
       <span className="mr-1 rounded bg-[#f0b90b] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0b0e14]">
         Draw
@@ -67,6 +77,16 @@ export function DrawToolbar({ onFinishPolyline, magnetOn, onMagnetChange }: Draw
       >
         Magnet
       </button>
+      {tool === "text" && (
+        <input
+          type="text"
+          value={textLabel}
+          onChange={(e) => onTextLabelChange(e.target.value)}
+          placeholder="Nhãn văn bản"
+          aria-label="Text label"
+          className="min-w-[8rem] max-w-[12rem] rounded border border-[#2b313a] bg-[#1e2329] px-2 py-1 text-[#eaecef] outline-none focus:border-[#f0b90b]"
+        />
+      )}
       {tool === "polyline" && draftPoints.length >= 3 && (
         <button
           type="button"
@@ -125,12 +145,16 @@ export function DrawToolbar({ onFinishPolyline, magnetOn, onMagnetChange }: Draw
           </button>
         </>
       )}
-      {tool !== "none" && (
+      {tool !== "none" && tool !== "measure" && (
         <span className="ml-1 max-w-[9rem] truncate text-[10px] font-medium text-[#f0b90b]">
           {(tool === "trendline" || tool === "hline" || tool === "ray") && `${draftPoints.length}/2 clicks`}
           {tool === "polyline" && `${draftPoints.length} pts · Finish when ≥3`}
           {tool === "zone" && `${draftPoints.length}/2 corners`}
+          {tool === "text" && (textLabel.trim() ? "click to place" : "enter label first")}
         </span>
+      )}
+      {tool === "measure" && (
+        <span className="ml-1 text-[10px] font-medium text-[#f0b90b]">drag to measure</span>
       )}
     </div>
   );

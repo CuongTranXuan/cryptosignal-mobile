@@ -37,3 +37,34 @@ def test_shape_without_optional_fields_validates() -> None:
     assert shape.extend is None
     assert shape.locked is False
     assert shape.hidden is False
+
+
+def test_text_shape_validates() -> None:
+    shape = PatternShape.model_validate(
+        {
+            **_minimal_trendline(),
+            "kind": "text",
+            "label": "Hỗ trợ",
+            "points": [{"time": 1, "price": 10.0}],
+        }
+    )
+    assert shape.kind == "text"
+    assert shape.label == "Hỗ trợ"
+
+
+def test_text_with_two_points_raises() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        PatternShape.model_validate(
+            {
+                **_minimal_trendline(),
+                "kind": "text",
+                "label": "x",
+                "points": [
+                    {"time": 1, "price": 10.0},
+                    {"time": 2, "price": 11.0},
+                ],
+            }
+        )

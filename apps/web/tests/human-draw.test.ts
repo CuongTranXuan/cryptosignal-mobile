@@ -54,6 +54,19 @@ describe("human-draw", () => {
     expect(shape?.extend).toBe("both");
   });
 
+  it("builds text with one point and label", () => {
+    const shape = buildHumanShape({
+      tool: "text",
+      points: [{ time: 1, price: 10 }],
+      label: "Hỗ trợ",
+      symbol: "BTCUSDT",
+      interval: "1h",
+    });
+    expect(shape?.kind).toBe("text");
+    expect(shape?.label).toBe("Hỗ trợ");
+    expect(shape?.points).toHaveLength(1);
+  });
+
   it("parses human source shapes", () => {
     const shape = buildHumanShape({
       tool: "trendline",
