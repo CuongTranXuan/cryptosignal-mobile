@@ -20,6 +20,7 @@ import { LEGACY_SESSIONS_STORAGE_KEY } from "../lib/copilot-session-migration";
 import { resetCopilotApiMockSessionsForTests } from "../lib/copilot-api";
 import { useCopilotSessionStore } from "../lib/stores/copilot-session-store";
 import { createCopilotClient } from "../lib/use-copilot";
+import { copilotStepLabels } from "../components/copilot-step-list";
 
 const c0: Candle = {
   time: 1709996400,
@@ -996,5 +997,29 @@ describe("use-copilot / createCopilotClient", () => {
     expect(fallbackMatches?.length ?? 0).toBe(1);
     expect(useCopilotSessionStore.getState().lastAnalyzeMeta?.validator_fallback).toBe(true);
     expect(useCopilotSessionStore.getState().lastAnalyzeMeta?.intent_budget_fallback).toBe(true);
+  });
+
+  it("lists analyze steps once per SSE event name in first-seen order", async () => {
+    const fetchMock = vi.fn(async () =>
+      streamResponse([
+        sseChunk("regime", {
+          ltf: { regime: "trend_down" },
+          htf: {},
+        }),
+        sseChunk("text", { delta: "one" }),
+        sseChunk("text", { delta: "two" }),
+        sseChunk("done", {}),
+      ]),
+    );
+
+    const client = createCopilotClient({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      getClosedTimes: () => new Set([c0.time, c1.time, c2.time]),
+    });
+
+    await client.analyze("steps");
+
+    const labels = copilotStepLabels(useCopilotSessionStore.getState().analyzeSteps);
+    expect(labels).toEqual(["Chế độ", "Tóm tắt", "Xong"]);
   });
 });

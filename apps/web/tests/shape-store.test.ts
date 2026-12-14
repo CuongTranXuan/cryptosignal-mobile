@@ -48,9 +48,9 @@ describe("useShapeStore", () => {
     store.setPreview([polyline({ id: "new-a" }), polyline({ id: "new-b", name: "B" })]);
 
     const state = useShapeStore.getState();
-    expect(state.committed().map((s) => s.id)).toEqual(["old"]);
+    expect(state.committed().map((s) => s.id)).toEqual([]);
     expect(state.previews().map((s) => s.id)).toEqual(["new-a", "new-b"]);
-    expect(state.shapes).toHaveLength(3);
+    expect(state.shapes).toHaveLength(2);
   });
 
   it("remove deletes a shape by id", () => {

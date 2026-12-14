@@ -64,12 +64,12 @@ export const useShapeStore = create<ShapeState>((set, get) => ({
   selectedId: null,
 
   setPreview: (shapes) => {
-    const committed = get().shapes.filter((s) => s.status === "committed");
-    const committedIds = new Set(committed.map((s) => s.id));
+    const kept = get().shapes.filter((s) => isPinnedShape(s));
+    const keptIds = new Set(kept.map((s) => s.id));
     const previews = uniqueShapesById(shapes)
-      .filter((s) => !committedIds.has(s.id))
+      .filter((s) => !keptIds.has(s.id))
       .map((s) => ({ ...s, status: "preview" as const }));
-    set({ shapes: [...committed, ...previews] });
+    set({ shapes: [...kept, ...previews] });
   },
 
   commitPreview: () => {
@@ -78,6 +78,7 @@ export const useShapeStore = create<ShapeState>((set, get) => ({
         s.status === "preview" ? { ...s, status: "committed" as const } : s,
       ),
     });
+    notifyUserEdit();
   },
 
   replaceAgentShapes: (incoming) => {

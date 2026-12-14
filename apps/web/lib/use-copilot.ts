@@ -445,6 +445,8 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
 
     if (!isSseEvent(event)) return "ok";
 
+    useCopilotSessionStore.getState().recordAnalyzeStep(event);
+
     switch (event) {
       case "meta": {
         // Final meta (right before done): server-side chart save result.
@@ -540,7 +542,9 @@ export function createCopilotClient(deps: CopilotClientDeps = {}): CopilotClient
           chart.interval,
         );
         droppedIds.push(...outOfWindow);
-        const hadPrevious = useShapeStore.getState().committed().length > 0;
+        const hadPrevious = useShapeStore.getState().shapes.some(
+          (s) => s.status === "committed" || s.status === "preview",
+        );
         // The run sent shapes but none survived (schema or closed-candle filter): wiping the
         // chart would leave the user with nothing — keep the previous overlays (N25).
         const nothingDrawable = list.length > 0 && valid.length === 0 && hadPrevious;

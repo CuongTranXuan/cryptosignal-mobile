@@ -41,6 +41,7 @@ import { CopilotRegimeEarlyBadge } from "./copilot/copilot-regime-early-badge";
 import { CopilotIntentControls } from "./copilot/copilot-intent-controls";
 import { CopilotSessionSidebar } from "./copilot/copilot-session-sidebar";
 import { useCopilotModels } from "./copilot/use-copilot-models";
+import { CopilotStepList } from "./copilot-step-list";
 
 type CopilotPanelProps = {
   client: CopilotClient | null;
@@ -67,6 +68,7 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
   const lastDetectedRegime = useCopilotSessionStore((s) => s.lastDetectedRegime);
   const streamingIntentCheck = useCopilotSessionStore((s) => s.streamingIntentCheck);
   const lastAnalysisEvent = useCopilotSessionStore((s) => s.lastAnalysisEvent);
+  const analyzeSteps = useCopilotSessionStore((s) => s.analyzeSteps);
   const candleClampHint = useCopilotSessionStore((s) => s.candleClampHint);
   const setCandleCountPreset = useCopilotSessionStore((s) => s.setCandleCountPreset);
   const setCustomCandleCount = useCopilotSessionStore((s) => s.setCustomCandleCount);
@@ -255,6 +257,7 @@ export function CopilotPanel({ client, api }: CopilotPanelProps) {
             Dừng
           </button>
         )}
+        {(inFlight || analyzeSteps.length > 0) && <CopilotStepList steps={analyzeSteps} />}
         {messages.length === 0 && (
               <p className="text-xs text-[#474d57]">{COPILOT_EMPTY_STATE}</p>
             )}
