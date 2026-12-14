@@ -38,6 +38,20 @@ class CopilotSessionRow(Base):
     owner_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
 
 
+class LlmConnectionRow(Base):
+    __tablename__ = "llm_connections"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    preset: Mapped[str] = mapped_column(String, nullable=False)
+    style: Mapped[str] = mapped_column(String, nullable=False)
+    base_url: Mapped[str] = mapped_column(String, nullable=False)
+    api_key: Mapped[str] = mapped_column(Text, nullable=False)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class ChartStateRow(Base):
     """Per-session chart history: one JSON doc per (session, symbol, interval)."""
 

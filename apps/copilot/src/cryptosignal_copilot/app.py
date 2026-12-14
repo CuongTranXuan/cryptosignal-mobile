@@ -35,6 +35,7 @@ from cryptosignal_copilot.chart_state import (
     normalize_key,
     validation_detail,
 )
+from cryptosignal_copilot import connections as llm_connections
 from cryptosignal_copilot.chart_styles import list_styles_payload
 from cryptosignal_copilot.config import (
     LlmConfigError,
@@ -335,6 +336,49 @@ def create_app(
     @app.get("/v1/copilot/styles")
     async def list_styles():
         return list_styles_payload()
+
+    @app.get("/v1/copilot/connections/presets")
+    async def list_connection_presets():
+        return [p.model_dump() for p in llm_connections.list_presets()]
+
+    @app.get("/v1/copilot/connections")
+    async def list_device_connections(request: Request):
+        owner = verified_device(request.state)
+        if owner is None:
+            return _device_required_response()
+        rows = await asyncio.to_thread(llm_connections.list_connections, owner)
+        return [r.model_dump() for r in rows]
+
+    @app.post("/v1/copilot/connections")
+    async def create_device_connection(body: llm_connections.CreateConnectionBody, request: Request):
+        owner = verified_device(request.state)
+        if owner is None:
+            return _device_required_response()
+        row = await asyncio.to_thread(
+            llm_connections.create_connection,
+            owner,
+            preset=body.preset,
+            style=body.style,
+            base_url=body.base_url,
+            api_key=body.api_key,
+            label=body.label,
+        )
+        return row.model_dump()
+
+    @app.delete("/v1/copilot/connections/{connection_id}")
+    async def delete_device_connection(connection_id: str, request: Request):
+        owner = verified_device(request.state)
+        if owner is None:
+            return _device_required_response()
+        deleted = await asyncio.to_thread(
+            llm_connections.delete_connection, owner, connection_id
+        )
+        if not deleted:
+            return JSONResponse(
+                error_payload("connection_not_found", "Không tìm thấy kết nối"),
+                status_code=404,
+            )
+        return {"ok": True}
 
     @app.post("/v1/copilot/feedback")
     async def post_feedback(body: FeedbackAction, request: Request):
