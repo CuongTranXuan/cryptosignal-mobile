@@ -23,7 +23,7 @@ Live candles and the 24h ticker come from **public Binance REST + WebSocket** in
 
 The LLM runs only in `apps/copilot`. The browser never sees `LLM_API_KEY`.
 
-For **extra history** during analysis, the agent may call a FastMCP-style `get_klines` tool (public Binance REST only). That path is for extending the analysis window, not for driving the live chart.
+The in-app agent has **no tools**. The browser sends `closedCandles` on analyze requests. The server may fetch higher-timeframe klines with `fetch_klines` when needed; that path does not drive the live chart.
 
 ## Run
 
@@ -103,6 +103,6 @@ Change only these env vars and restart `apps/copilot` to switch providers. No we
 
 Manual acceptance (14 steps) is in:
 
-[`docs/superpowers/specs/2026-09-13-chart-terminal-design.md`](docs/superpowers/specs/2026-09-13-chart-terminal-design.md)
+[`docs/roadmap.md`](docs/roadmap.md)
 
 Without a real `LLM_API_KEY`, chart/market smoke still works; **DoD steps 6–14** (analyze, preview/commit, Auto-Draw, fail-visible copilot, extra `get_klines` history) need a configured provider. Do not fake the LLM.

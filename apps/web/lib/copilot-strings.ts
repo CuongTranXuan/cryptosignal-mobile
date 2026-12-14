@@ -20,8 +20,6 @@ export const COPILOT_PATTERN_LABEL = "Mẫu yêu cầu (tùy chọn)";
 export const COPILOT_PATTERN_ANY = "Bất kỳ";
 export const COPILOT_STYLE_NO_PATTERNS = "Chưa có mẫu hình cho phong cách này";
 
-export const COPILOT_GUARDRAIL_REGIME = "Chế độ";
-export const COPILOT_GUARDRAIL_CONFIDENCE = "Độ tin cậy kiểm soát rủi ro";
 export const COPILOT_GUARDRAIL_EVIDENCE = "Bằng chứng trái";
 export const COPILOT_GUARDRAIL_NO_EVIDENCE = "Không có bằng chứng trái";
 export const COPILOT_GUARDRAIL_INVALIDATION = "Vô hiệu hóa";
@@ -115,7 +113,6 @@ export const COPILOT_EFFECTIVE_CANDLES_CLAMPED = "Đã dùng {count} nến (đã
 export const COPILOT_META_CLAMPED_DETAIL =
   "Máy chủ đã giảm từ {requested} xuống {used} nến (giới hạn token hoặc thử lại tự động)";
 export const COPILOT_SERVER_PICKED_SHAPES = "Hình do máy chủ chọn.";
-export const COPILOT_INTENT_BUDGET_FALLBACK = `\n\n${COPILOT_SERVER_PICKED_SHAPES}`;
 export const COPILOT_DETECTED_REGIME_EARLY = "Chế độ phát hiện";
 export const COPILOT_ANALYSIS_CARD_TITLE = "Tóm tắt phân tích";
 export const COPILOT_CANDLE_CLAMPED_TO_MAX =
