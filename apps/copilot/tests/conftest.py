@@ -106,6 +106,7 @@ def test_app(test_models_catalog, tmp_path, monkeypatch):
     from cryptosignal_copilot.app import create_app
     from cryptosignal_copilot.model_catalog import ModelsCatalog
     from cryptosignal_copilot.connections import reset_connection_store_for_tests
+    from cryptosignal_copilot.recipes import reset_recipe_store_for_tests
     from cryptosignal_copilot.sessions_store import reset_sessions_store_for_tests
 
     monkeypatch.setenv("COPILOT_RUN_DB_MIGRATIONS", "true")
@@ -113,6 +114,7 @@ def test_app(test_models_catalog, tmp_path, monkeypatch):
     db = tmp_path / "sessions.sqlite3"
     store = reset_sessions_store_for_tests(db)
     reset_connection_store_for_tests(database_url=store.database_url)
+    reset_recipe_store_for_tests(database_url=store.database_url)
     catalog = ModelsCatalog(fetch_models=_default_test_models)
     catalog.clear_cache()
 

@@ -38,6 +38,17 @@ class CopilotSessionRow(Base):
     owner_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
 
 
+class AnalysisRecipeRow(Base):
+    __tablename__ = "analysis_recipes"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    intent_json: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class LlmConnectionRow(Base):
     __tablename__ = "llm_connections"
 

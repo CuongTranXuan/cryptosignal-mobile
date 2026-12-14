@@ -36,6 +36,7 @@ from cryptosignal_copilot.chart_state import (
     validation_detail,
 )
 from cryptosignal_copilot import connections as llm_connections
+from cryptosignal_copilot import recipes as analysis_recipes
 from cryptosignal_copilot.chart_styles import list_styles_payload
 from cryptosignal_copilot.config import (
     LlmConfigError,
@@ -431,6 +432,46 @@ def create_app(
         if not deleted:
             return JSONResponse(
                 error_payload("connection_not_found", "Không tìm thấy kết nối"),
+                status_code=404,
+            )
+        return {"ok": True}
+
+    @app.get("/v1/copilot/recipes")
+    async def list_device_recipes(request: Request):
+        owner = verified_device(request.state)
+        if owner is None:
+            return _device_required_response()
+        rows = await asyncio.to_thread(analysis_recipes.list_recipes, owner)
+        return [r.model_dump() for r in rows]
+
+    @app.post("/v1/copilot/recipes")
+    async def create_device_recipe(body: analysis_recipes.CreateRecipeBody, request: Request):
+        owner = verified_device(request.state)
+        if owner is None:
+            return _device_required_response()
+        try:
+            row = await asyncio.to_thread(
+                analysis_recipes.create_recipe,
+                owner,
+                name=body.name,
+                intent=body.intent,
+                prompt=body.prompt,
+            )
+        except AnalyzePrepError as exc:
+            return JSONResponse(exc.payload(), status_code=exc.status_code)
+        return row.model_dump()
+
+    @app.delete("/v1/copilot/recipes/{recipe_id}")
+    async def delete_device_recipe(recipe_id: str, request: Request):
+        owner = verified_device(request.state)
+        if owner is None:
+            return _device_required_response()
+        deleted = await asyncio.to_thread(
+            analysis_recipes.delete_recipe, owner, recipe_id
+        )
+        if not deleted:
+            return JSONResponse(
+                error_payload("recipe_not_found", "Không tìm thấy công thức"),
                 status_code=404,
             )
         return {"ok": True}
