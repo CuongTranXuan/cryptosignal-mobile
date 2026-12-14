@@ -492,13 +492,3 @@ def validation_detail(exc: ValidationError) -> list[dict[str, Any]]:
         {"loc": list(err.get("loc", ())), "msg": err.get("msg", ""), "type": err.get("type", "")}
         for err in exc.errors()[:20]
     ]
-
-
-_default_store: ChartStateStore | None = None
-
-
-def get_chart_state_store() -> ChartStateStore:
-    global _default_store
-    if _default_store is None:
-        _default_store = ChartStateStore()
-    return _default_store

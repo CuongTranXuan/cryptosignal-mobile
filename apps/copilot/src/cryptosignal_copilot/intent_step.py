@@ -130,7 +130,3 @@ def candidate_id_list_for_prompt(
         }
         for c in pool[:20]
     ]
-
-
-def build_rules_only_result(summary: str, shapes: list[dict[str, Any]]) -> AnalyzeResultLlm:
-    return AnalyzeResultLlm(pick_assessments=[], drawing_intents=[])

@@ -617,39 +617,6 @@ def coerce_agent_shape(
     return {key: data[key] for key in _SHAPE_FIELDS if key in data}
 
 
-def coerce_agent_marker(raw: dict[str, Any], *, symbol: str, interval: str) -> dict[str, Any]:
-    data = dict(raw)
-    if not data.get("id"):
-        data["id"] = f"marker_{id(data) & 0xFFFFFF:x}"
-    data.setdefault("symbol", symbol)
-    data.setdefault("interval", interval)
-    data.setdefault("source", "agent")
-    data.setdefault("confidence", 0.7)
-    if data.get("time") is not None:
-        try:
-            data["time"] = int(round(float(data["time"])))
-        except (TypeError, ValueError):
-            pass
-    if data.get("position") is None and isinstance(data.get("placement"), str):
-        data["position"] = data["placement"]
-    if data.get("shape") is None and isinstance(data.get("marker"), str):
-        data["shape"] = data["marker"]
-    if data.get("side") is None and isinstance(data.get("direction"), str):
-        data["side"] = data["direction"]
-    if data.get("side") == "long":
-        data["side"] = "buy"
-    if data.get("side") == "short":
-        data["side"] = "sell"
-    if data.get("position") is None:
-        data["position"] = "aboveBar" if data.get("side") == "sell" else "belowBar"
-    if data.get("shape") is None:
-        side = data.get("side")
-        data["shape"] = "arrowDown" if side == "sell" else "arrowUp" if side == "buy" else "circle"
-    for key in ("color", "placement", "marker", "direction"):
-        data.pop(key, None)
-    return data
-
-
 def filter_preview_shapes(
     raw_shapes: list[Any],
     allowed_times: set[int] | None = None,

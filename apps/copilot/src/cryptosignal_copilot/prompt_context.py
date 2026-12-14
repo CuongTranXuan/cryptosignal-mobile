@@ -11,10 +11,6 @@ from cryptosignal_copilot.schema import AnalyzeRequest
 TAIL_CANDLE_COUNT = 25
 
 
-def compact_candle_rows(request: AnalyzeRequest) -> list[list[float]]:
-    return [compact_candle_row(c) for c in request.closedCandles]  # Candle satisfies CandleLike
-
-
 def tail_candle_rows(request: AnalyzeRequest, count: int = TAIL_CANDLE_COUNT) -> list[list[float]]:
     candles = request.closedCandles[-count:] if request.closedCandles else []
     return [compact_candle_row(c) for c in candles]

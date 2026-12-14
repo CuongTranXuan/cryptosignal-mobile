@@ -124,11 +124,6 @@ def gemini_table_reasoning_efforts(model_id: str) -> tuple[str, ...] | None:
     return None
 
 
-def gemini_supports_reasoning(model_id: str) -> bool:
-    efforts = gemini_table_reasoning_efforts(model_id)
-    return efforts is not None and len(efforts) > 0
-
-
 def sanitize_chat_completion_body(body: dict[str, Any], provider_id: str) -> dict[str, Any]:
     caps = provider_capabilities(provider_id)
     if caps.id == "generic":

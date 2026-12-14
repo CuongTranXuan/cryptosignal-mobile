@@ -18,7 +18,6 @@ from pydantic import ValidationError
 from cryptosignal_copilot.admin import admin_token_from_env, check_admin
 from cryptosignal_copilot.agent import AgentRunner, PydanticAiRunner
 from cryptosignal_copilot.analyze_prep import AnalyzePrepError, prepare_analyze
-from cryptosignal_copilot.autoscan.scheduler import AutoScanScheduler, scheduler_from_env
 from cryptosignal_copilot.body_limit import BodyLimitMiddleware, max_body_bytes_from_env
 from cryptosignal_copilot.chart_autosave import AnalyzeRecorder
 from cryptosignal_copilot.chart_state import (
@@ -149,13 +148,11 @@ def create_app(
     feedback_store: FeedbackStore | None = None,
     model_probe: ModelProbeService | None = None,
     chart_store: ChartStateStore | None = None,
-    autoscan: AutoScanScheduler | None = None,
     device: DeviceSettings | None = None,
 ) -> FastAPI:
     use_runner: AgentRunner = runner if runner is not None else PydanticAiRunner()
     catalog = models_catalog if models_catalog is not None else get_models_catalog()
     probe = model_probe if model_probe is not None else ModelProbeService(catalog)
-    scheduler = autoscan if autoscan is not None else scheduler_from_env()
     device_settings = device if device is not None else device_settings_from_env()
     admin_token = admin_token_from_env()
 
@@ -170,11 +167,7 @@ def create_app(
             cfg = None
         if cfg is not None and cfg.style == "openai" and probe.settings.enabled:
             probe.start_background(cfg)
-        scheduler.start()
-        try:
-            yield
-        finally:
-            await scheduler.stop()
+        yield
 
     app = FastAPI(lifespan=lifespan)
 
@@ -184,7 +177,6 @@ def create_app(
 
     for exc_type in DB_UNAVAILABLE_ERRORS:
         app.add_exception_handler(exc_type, _db_unavailable)
-    app.state.autoscan = scheduler
     # Innermost of the three, so its 413 still gets CORS headers and the device cookie.
     app.add_middleware(BodyLimitMiddleware, max_bytes=max_body_bytes_from_env())
     cors_origins, cors_credentials = cors_settings()

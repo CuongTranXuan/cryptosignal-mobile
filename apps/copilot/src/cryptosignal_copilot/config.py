@@ -154,14 +154,6 @@ def default_sessions_sqlite_path() -> Path:
     return Path(os.environ.get("TMPDIR", "/tmp")) / "cryptosignal-copilot-sessions.sqlite3"
 
 
-def load_sessions_db_path() -> Path:
-    """Filesystem path for the default SQLite sessions file (legacy helpers)."""
-    raw = os.environ.get("COPILOT_SESSIONS_DB", "").strip()
-    if raw:
-        return Path(raw).expanduser()
-    return default_sessions_sqlite_path()
-
-
 def sqlite_url_for_path(path: Path) -> str:
     path = path.expanduser().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)

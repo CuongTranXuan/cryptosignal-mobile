@@ -41,7 +41,7 @@ from cryptosignal_copilot.vi_text import (
     evidence_item,
     localize_guardrail,
 )
-from tests.test_n12_validator_fallback import _plan_from_fixture
+from tests.test_n14_server_summary import _plan_from_fixture
 
 FIXTURES = sorted(p.name for p in (Path(__file__).parent / "fixtures" / "ohlcv").glob("*.json"))
 

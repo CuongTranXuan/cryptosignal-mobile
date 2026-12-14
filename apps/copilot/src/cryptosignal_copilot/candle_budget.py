@@ -10,10 +10,6 @@ CANDLE_PRESETS: tuple[int, ...] = (50, 100, 200, 300)
 DEFAULT_RECOMMENDED_MAX_CANDLES = 300
 
 
-def history_token_estimate(text: str) -> int:
-    return min(HISTORY_TOKEN_CAP, max(0, len(text) // 3))
-
-
 def max_candles_for_context(
     context_window: int,
     *,
